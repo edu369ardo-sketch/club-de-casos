@@ -1,6 +1,6 @@
 // La historia del caso: un escenario con personajes que cambia conforme se lee.
 // Lienzo de 640 x 460, piso en y = 410. Cada caso trae `elenco` (quiénes son) e `historia` (qué pasa en cada párrafo).
-import { pieza } from './escenas.js?v=3';
+import { pieza } from './escenas.js?v=4';
 const X = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const p = (d, c = '') => `<path d="${d}" class="${c}"/>`;
 const o = (x, y, r, c = '') => `<circle cx="${x}" cy="${y}" r="${r}" class="${c}"/>`;

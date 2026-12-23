@@ -327,3 +327,20 @@ a.pieza:hover b{text-decoration:underline;text-underline-offset:3px}
 .relato{margin-top:0;padding:26px 18px 14vh}.relato>*{max-width:none}.paso{margin-bottom:22vh;padding:18px 20px}.adjunto{padding:20px 18px}}
 @media(prefers-reduced-motion:reduce){.pal,.globos p,.adjunto .graf .par i{animation:none!important}.teatro .esc g.per,.teatro .esc g.cosa{transition:none}}
 .teatro .per.feliz .mal2,.teatro .per:not(.feliz) .bien{display:none}
+
+/* un alto en la lectura: panel invertido, y el tiempo es un hilo que se consume */
+section:has(>[data-extra]:empty){display:none}
+.alto{background:var(--tinta);color:var(--papel);padding:64px 0}.alto h2{font-size:clamp(27px,3.4vw,42px);line-height:1.12;letter-spacing:-.02em;max-width:24ch}
+.alto textarea{font-size:20px;max-width:760px}.alto .dilema{margin-bottom:20px}
+.mecha{height:5px;border-radius:5px;max-width:760px;margin:22px 0 8px;background:color-mix(in srgb,var(--papel) 22%,transparent)}
+.mecha i{display:block;height:100%;border-radius:5px;background:var(--hilo);transform-origin:0 0;animation:mecha var(--s) linear both}@keyframes mecha{to{transform:scaleX(0)}}
+.cuenta{margin:0 0 14px}.cuenta b{font-size:26px;font-variant-numeric:tabular-nums}
+.votos button.on,.voz button.on{background:var(--tinta);border-color:var(--tinta);color:var(--papel)}
+.pron{display:flex;align-items:center;gap:18px;max-width:560px}.pron input{padding:0;border:0;background:none;accent-color:var(--hilo);min-height:44px;flex:1}.pron output{font-weight:700;min-width:8.5em}
+.plenaria{max-width:860px;margin-inline:auto}.voz{border-left:4px solid var(--hilo);padding:2px 0 2px 20px;margin:0 0 26px}.voz p{margin:0 0 8px;overflow-wrap:anywhere}.voz .pre{font-family:var(--lectura);font-size:18px}
+.gl5{margin-bottom:22px;padding-bottom:0}.gl5 b{position:absolute;left:calc((var(--i) + .5)*100%/var(--m));top:52px;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--papel);border:3px solid var(--acero)}
+.gl5 b.on{border-color:var(--tinta)}.gl5 b.ok{background:var(--hilo);border-color:var(--hilo);color:#fff}.gl5 b.no{background:var(--acero)}
+.gq{font-size:clamp(22px,2.5vw,31px);max-width:34ch;line-height:1.25}.gr input{width:220px;font-size:24px;font-weight:700}.gr{font-size:18px}
+.dias{display:grid;grid-template-columns:repeat(7,30px);gap:8px;margin:6px 0 16px}.dias i{height:30px;border-radius:50%;border:2px solid var(--acero)}.dias i.f{background:var(--hilo);border-color:var(--hilo)}
+@media(max-width:760px){.gl5 b{top:38px;width:36px;height:36px}.alto{padding:44px 0}}
+@media(prefers-reduced-motion:reduce){.mecha{display:none}}

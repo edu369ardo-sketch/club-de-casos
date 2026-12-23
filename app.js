@@ -1,14 +1,15 @@
 import {listo,db,sesion,entrar,crear,recuperar,salir} from './datos.js';
-import {hilos,linea} from './hilo.js?v=3';
-import {escena} from './escenas.js?v=3';
-import {teatro,actua} from './historia.js?v=3';
+import {hilos,linea} from './hilo.js?v=4';
+import {escena} from './escenas.js?v=4';
+import {teatro,actua} from './historia.js?v=4';
+import {TEMAS,ronda,leeNum,acierta} from './practica.js?v=4';
 const $=s=>document.querySelector(s),view=$('#view'),dlgEl=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CRIT=[['diagnostico','Diagnóstico'],['numeros','Uso de números'],['decision','Decisión y viabilidad'],['riesgos','Riesgos y legal'],['personas','Personas y ejecución']];
 const RIE={bajo:['Riesgo bajo','Protejo lo que hay y evito compromisos nuevos.'],moderado:['Riesgo moderado','Avanzo por etapas, con límites y salidas claras.'],alto:['Riesgo alto','Apuesto fuerte por crecer y acepto perder más si falla.']};
 const NIV=['','Fundamentos','Intermedio','Avanzado','Consejo'];
 const EST={pendiente:'Pendiente',publicado:'En curso',evaluado:'Evaluado'};
-const S={casos:[],evals:{},miembros:{},perfiles:{},ruta:[],mias:{},drafts:{},uid:null,correo:'',owner:false,dentro:false,codigo:'',ok:{},err:'',quien:null,msgs:{},aux:{},docs:{},doc:{},hoja:{},sol:{},cons:'caso',paso:{},dirty:{},saving:false,guard:'',modo:'entrar',creando:false};
+const S={casos:[],evals:{},miembros:{},perfiles:{},ruta:[],mias:{},drafts:{},uid:null,correo:'',owner:false,dentro:false,codigo:'',ok:{},err:'',quien:null,msgs:{},aux:{},docs:{},doc:{},hoja:{},sol:{},cons:'caso',votos:{},vot:{},foro:{},reloj:null,gim:null,paso:{},dirty:{},saving:false,guard:'',modo:'entrar',creando:false};
 let pend=false;
 const ro=new ResizeObserver(()=>drawCharts());
 const ver=t=>t>=80?{t:'Bien',n:3}:t>=60?{t:'Más o menos',n:2}:{t:'Mal',n:1};
@@ -30,7 +31,7 @@ const nombre=u=>S.miembros[u]?.apodo||'Participante';
 const lvl=n=>'<span class="lvl" aria-label="Nivel '+n+'">'+[1,2,3,4].map(i=>'<i class="'+(i<=n?'f':'')+'"></i>').join('')+'</span>';
 const evalsOrd=()=>Object.values(S.evals).sort((a,b)=>a.caso<b.caso?-1:1);
 const grupoProm=e=>avg(Object.values(e.resultados||{}).map(r=>+r.total||0));
-const stats=u=>evalsOrd().filter(e=>e.resultados?.[u]).map(e=>({n:e.caso,nivel:+e.nivel||1,total:+e.resultados[u].total||0,puntos:e.resultados[u].puntos||{},perfil:e.resultados[u].perfil||""}));
+const stats=u=>evalsOrd().filter(e=>e.resultados?.[u]).map(e=>({n:e.caso,nivel:+e.nivel||1,total:+e.resultados[u].total||0,puntos:e.resultados[u].puntos||{},perfil:e.resultados[u].perfil||"",pron:e.resultados[u].respuesta?.pronostico}));
 const critAvg=st=>CRIT.map(([k,l])=>({k,l,v:avg(st.map(x=>+x.puntos[k]||0))??0})).sort((a,b)=>b.v-a.v);
 const lista=(t,a)=>Array.isArray(a)&&a.length?`<h4>${t}</h4><ul>${a.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
 function msg(id,t){S.msgs[id]=t;const el=document.getElementById(id);if(el)el.textContent=t}
@@ -86,7 +87,7 @@ function vInicio(){
   ${ev?'':est.map(([s,t,x,p],i)=>`<a class="est${v.si[i]?' si':i===v.ya?' ya':''}" style="left:${POS[i]}%" href="#caso-${n}-${s}"${p===''?'':` data-act="salta" data-n="${n}" data-i="${p}"`}><i></i><b>${t}</b><span>${esc(x)}</span></a>`).join('')}</div>
   <p class="muted" style="margin:18px 0 0">${ent.length?`Ya entregaron ${ent.length} de ${Object.keys(S.miembros).length}: ${ent.map(m=>esc(m.apodo)).join(', ')}.`:'Nadie ha entregado todavía.'}</p></div></section>`+cifras(c);
  const mine=stats(S.uid);
- h+=`<section${cifras(c)?' style="padding-top:12px"':''}><div class="w grid2"><div><h2>Tu trayectoria</h2>${mine.length?miniHist(mine)+'<p><a href="#perfil">Ver tu perfil completo</a></p>':'<p class="muted">Cuando se evalúe tu primer caso verás aquí tus calificaciones, caso por caso.</p>'}</div>
+ h+=`<section${cifras(c)?' style="padding-top:12px"':''}><div class="w grid2"><div><h2>Tu trayectoria</h2>${mine.length?miniHist(mine)+'<p><a href="#perfil">Ver tu perfil completo</a></p>':'<p class="muted">Cuando se evalúe tu primer caso verás aquí tus calificaciones, caso por caso.</p>'}<p><a class="btn" href="#practica">Práctica de 3 minutos</a></p></div>
   <div><h2>Ranking</h2>${rankTable(5)}${ranking().length?'<p><a href="#ranking">Ranking completo</a></p>':''}</div></div></section>`;
  const last=evalsOrd().at(-1);
  if(last&&!ev) h+=`<section class="band"><div class="w leccion"><p class="muted">La lección del caso ${esc(last.caso)}</p><p class="lt">${esc(last.leccion)}</p><p class="muted">Para estudiar: ${esc(last.concepto)}</p><a class="btn" href="#caso-${esc(last.caso)}-resultados">Ver resultados</a></div></section>`;
@@ -113,17 +114,85 @@ function vLeer(c){
  const n=c.num,ev=evaluado(c),sec=partir(c),leido=S.miembros[S.uid]?.lectura?.[n],ds=S.docs[n],an=c.anexos||{},hi=c.historia||{};cargaDocs(n);
  const puestos=new Set(Object.values(an).flat()),resto=arrO(ds).map((_,i)=>i).filter(i=>!puestos.has(i)),papeles=a=>ds?arrO(a).map(i=>adjunto(c,i)).join(''):arrO(a).length?'<p class="muted">Cargando documentos…</p>':'';
  const cap=(s,i)=>s?`<h2 class="cap" id="cap-${i}">${esc(s)}</h2>`:'';
- const cuerpo=sec.map(([s,t],i)=>{
+ const bloque=([s,t],i)=>{
   const h=hi[s],doc=papeles(an[s]);
   if(h?.pasos&&!S.plano) return `<section class="cuadro" data-sec="${esc(s)}"><div class="escenario">${teatro(h,c.elenco||{},yoSoy())}</div><div class="relato md">${cap(s,i)}${pasosDe(t).map((x,k)=>`<div class="paso" data-i="${k}">${x}</div>`).join('')}</div></section>${doc?`<section><div class="w papeles">${doc}</div></section>`:''}`;
   if(h?.dibujos&&!S.plano) return `<section class="band"><div class="w">${cap(s,i)}<div class="saber">${pasosDe(t).map((x,k)=>`<div class="md">${escena(h.dibujos[k])}${x}</div>`).join('')}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`;
-  return `<section><div class="w"><div class="md">${cap(s,i)}${md(t)}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`}).join('');
+  return `<section><div class="w"><div class="md">${cap(s,i)}${md(t)}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`};
+ const cuerpo=sec.map((x,i)=>bloque(x,i)+(!ev&&c.sondeo?.seccion===x[0]?extra('sondeo',n):'')+(ev?'':arrO(c.sorpresas).map((y,k)=>y.seccion===x[0]?extra('sorpresa',n,k):'').join(''))).join('');
  return `<section class="papel1"><div class="w">${c.papel?`<div><h2>${esc(yoSoy())}, este es tu papel</h2><p class="dilema">${esc(tuyo(c.papel))}</p></div>`:'<div></div>'}<button data-act="plano">${S.plano?'Leer con animaciones':'Leer solo el texto'}</button></div></section>
  <nav class="riel" aria-label="Partes de la lectura">${sec.map(([s],i)=>s?`<button data-act="ir" data-i="${i}"><i></i><span>${esc(s)}</span></button>`:'').join('')}</nav><div id="texto">${cuerpo}</div>
  ${resto.length&&ds?`<section><div class="w papeles"><h2>Más documentos</h2>${papeles(resto)}</div></section>`:''}
  ${ev?'':`<section class="band"><div class="w"><h2>¿Terminaste de leer?</h2><label class="check"><input type="checkbox" id="leido" data-n="${esc(n)}"${leido?' checked':''}>Ya leí el caso completo</label><p id="lmsg" role="status">${esc(S.msgs.lmsg||'')}</p>
  <div class="row"><a class="btn primary" href="#caso-${esc(n)}-contestar">Contestar las preguntas</a><a class="btn" href="#caso-${esc(n)}-documentos">Ver los documentos por separado</a></div></div></section>`}`;
 }
+/* extras: se pintan aparte para no volver a dibujar la página mientras alguien lee o escribe */
+const extra=(t,n,i='')=>`<section class="alto"><div class="w" data-extra="${t}" data-n="${esc(n)}" data-i="${i}"></div></section>`;
+const entregada=n=>S.mias[n]?.estado==='entregada';
+const opciones=(n,k)=>{const v=S.drafts[n]?.[k];return `<div class="row votos">${arrO(caso(n)?.sondeo?.opciones).map((o,j)=>`<button data-act="voto" data-n="${esc(n)}" data-k="${k}" data-i="${j}" aria-pressed="${o===v}"${o===v?' class="on"':''}>${esc(o)}</button>`).join('')}</div>`};
+const EX={
+ sondeo(n){
+  if(!S.ok.mias)return '';const s=caso(n).sondeo,v=S.drafts[n]?.voto0;
+  return `<h2>${esc(tuyo(s.t))}</h2>`+(v?`<p class="dilema">Tu primer instinto: <b>${esc(v)}</b>. Al entregar te lo preguntamos otra vez, para ver si el análisis te movió.</p>`:`<p class="dilema">Contesta por instinto, antes de ver los números. Tu primer voto ya no se cambia.</p>${opciones(n,'voto0')}`)},
+ sorpresa(n,i){
+  if(!S.ok.mias)return '';const s=caso(n).sorpresas[i],k='v'+i,v=String(S.drafts[n]?.[k]||'').trim(),abierta=S.reloj?.k===n+k;
+  if(abierta)return `<h2>${esc(tuyo(s.t))}</h2><div class="mecha" style="--s:${s.seg||60}s"><i></i></div><p class="cuenta"><b data-reloj>${s.seg||60}</b> segundos</p><textarea id="f-${k}" data-f="${k}" data-n="${esc(n)}" rows="3" maxlength="400" aria-label="Tu respuesta"></textarea><p><button data-act="listo">Listo</button></p>`;
+  if(v)return `<h2>${esc(tuyo(s.t))}</h2><p class="dilema">Contestaste: ${esc(v)}</p>`;
+  return `<h2>Pregunta sorpresa</h2><p class="dilema">Como en clase, cuando el profesor te señala. Tienes ${s.seg||60} segundos y no da ni quita puntos.</p><p><button data-act="reta" data-n="${esc(n)}" data-i="${i}" data-s="${s.seg||60}">Que me pregunten</button></p>`},
+ voto1(n){return `<h3>${esc(tuyo(caso(n).sondeo.t))}</h3><p class="muted">${S.drafts[n]?.voto0?`Por instinto dijiste: ${esc(S.drafts[n].voto0)}. `:''}¿Qué dices ahora que lo analizaste?</p>${opciones(n,'voto1')}`},
+ grupo(n){
+  const c=caso(n);if(!c.sondeo||!(entregada(n)||evaluado(c)))return '';cargaVotos(n);
+  const vs=Object.values(S.votos[n]||{}),mov=vs.filter(v=>v.antes&&v.despues&&v.antes!==v.despues).length;
+  if(vs.length<2)return '<h2>Cómo votó el grupo</h2><p class="muted">Aparece cuando haya votado alguien más.</p>';
+  const col=(t,k)=>{const a=vs.filter(v=>v[k]);return `<div><h3>${t}</h3>${c.sondeo.opciones.map(o=>{const x=a.filter(v=>v[k]===o).length;return `<div class="crow"><span>${esc(o)}</span><div class="bar"><i style="width:${a.length?Math.round(x/a.length*100):0}%"></i></div><b>${x}</b></div>`}).join('')}</div>`};
+  return `<h2>Cómo votó el grupo</h2><p class="dilema">${esc(tuyo(c.sondeo.t))}</p><div class="grid2">${col('Por instinto','antes')}${col('Después de analizar','despues')}</div><p>${mov?`${mov} de ${vs.length} ${mov===1?'cambió':'cambiaron'} de opinión.`:'Nadie cambió de opinión.'}</p>`},
+ foro(n){
+  cargaForo(n);const f=S.foro[n];if(!f)return '<p class="muted">Cargando la plenaria…</p>';
+  const ms=Object.entries(f).flatMap(([u,d])=>arrO(d.m).map(m=>({...m,u}))).sort((a,b)=>a.ts-b.ts);
+  return ms.length?ms.map(m=>{const q=Object.values(f).filter(d=>d.si?.[m.id]).length,mio=m.u===S.uid,ya=!!f[S.uid]?.si?.[m.id];
+   return `<article class="voz"><p><b>${esc(nombre(m.u))}</b></p><p class="pre">${esc(m.t)}</p><div class="row">${mio?`<span class="muted">${q?`Hizo dudar a ${q}`:''}</span><button class="suave" data-act="borra" data-n="${esc(n)}" data-i="${esc(m.id)}">Borrar</button>`:`<button data-act="duda" data-n="${esc(n)}" data-i="${esc(m.id)}" aria-pressed="${ya}"${ya?' class="on"':''}>Me hizo dudar${q?' '+q:''}</button>`}</div></article>`}).join(''):'<p class="muted">Todavía no habla nadie. Abre tú la discusión.</p>'}
+};
+function pintaExtras(){view.querySelectorAll('[data-extra]').forEach(e=>{const h=EX[e.dataset.extra](e.dataset.n,e.dataset.i);if(e._h!==h){e._h=h;e.innerHTML=h}})}
+function cargaVotos(n){
+ if(S.votos[n]!==undefined)return;S.votos[n]=null;
+ db.collection(`votos/${n}/u`).onSnapshot(s=>{S.votos[n]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pintaExtras()},()=>setTimeout(()=>{delete S.votos[n];pintaExtras()},4000));
+}
+function cargaForo(n){
+ if(S.foro[n]!==undefined)return;S.foro[n]=null;
+ db.collection(`plenaria/${n}/u`).onSnapshot(s=>{S.foro[n]=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));pintaExtras()},()=>setTimeout(()=>{delete S.foro[n];pintaExtras()},8000));
+}
+async function habla(n,fn){
+ const f=S.foro[n];if(!f)return;const d={m:[...arrO(f[S.uid]?.m)],si:{...(f[S.uid]?.si||{})}};if(fn(d)===false)return;
+ const antes=f[S.uid];f[S.uid]=d;pintaExtras(); // se anota aquí primero: dos acciones seguidas no se pisan
+ try{await db.doc(`plenaria/${n}/u/${S.uid}`).set(d);return true}catch(e){if(S.foro[n]?.[S.uid]===d){if(antes)S.foro[n][S.uid]=antes;else delete S.foro[n][S.uid]}pintaExtras();msg('pzmsg',errTxt(e))}
+}
+function reta(n,i,s){
+ S.reloj={k:n+'v'+i,fin:Date.now()+s*1000};pintaExtras();$('#f-v'+i)?.focus();
+ const t=setInterval(()=>{const e=view.querySelector('[data-reloj]'),q=S.reloj?Math.ceil((S.reloj.fin-Date.now())/1000):0;
+  if(!e||q<=0){clearInterval(t);if(S.reloj){S.reloj=null;pintaExtras()}return}e.textContent=q},250);
+}
+/* práctica */
+const GIM_DIAS=35;
+function vPractica(){
+ const p=S.miembros[S.uid]?.practica||{},c=S.casos.at(-1),g=S.gim,te=p.temas||{},di=p.dias||{};
+ const hechos=TEMAS.filter(x=>te[x.k]?.t);
+ let b;
+ if(!g) b=`<button class="primary" data-act="gim">Empezar</button>`;
+ else if(g.i>=g.ej.length){const k=g.ok.filter(Boolean).length;b=`<h2 class="preg">${k} de ${g.ej.length}</h2><p class="pista">${k===g.ej.length?'Todas bien. La próxima ronda trae otros números.':'Las que fallaste van a salir más seguido.'}</p><button class="primary" data-act="gim">Otra ronda</button><p id="gmsg" role="status">${esc(S.msgs.gmsg||'')}</p>`}
+ else{const e=g.ej[g.i],r=g.ok[g.i];b=`<h2 class="preg gq">${esc(e.q)}</h2>${r==null?`<form class="row gr"><input id="gnum" inputmode="decimal" autocomplete="off" aria-label="Tu resultado"><span>${e.u}</span><button class="primary">Revisar</button></form><p id="gmsg" class="muted" role="status">Usa papel o calculadora. Se acepta 1% de diferencia.</p>`
+  :`<p class="dilema"><b>${r?'Correcto.':'No es así. Pusiste '+esc(numCelda(g.dijo))+'.'}</b> ${esc(e.p)}</p><button class="primary" data-act="gsig">${g.i<g.ej.length-1?'Siguiente':'Ver resultado'}</button>`}`}
+ const M=5;
+ return `<section class="band"><div class="w"><h1>Práctica de 3 minutos</h1><p class="dilema">Cinco cuentas que conviene poder hacer en una servilleta. Los números cambian siempre.</p>
+  <div class="linea gl5" style="--m:${M}"><canvas data-hilo="linea" data-k="gim" data-partes="${[...Array(M).keys()].map(i=>g?.ok[i]!=null?1:0).join()}" data-semilla="77" data-nivel="2" data-grueso="4" aria-hidden="true"></canvas>${[...Array(M).keys()].map(i=>`<b style="--i:${i}" class="${g?.ok[i]?'ok':g?.ok[i]===false?'no':g?.i===i?'on':''}">${i+1}</b>`).join('')}</div>${b}</div></section>
+  <section><div class="w grid2"><div><h2>Tus temas</h2>${hechos.length?hechos.map(x=>`<div class="crow"><span>${x.t}</span><div class="bar"><i style="width:${Math.round(te[x.k].b/te[x.k].t*100)}%"></i></div><b>${te[x.k].b}/${te[x.k].t}</b></div>`).join(''):'<p class="muted">Al terminar tu primera ronda verás en qué temas aciertas más.</p>'}</div>
+  <div><h2>Días que practicaste</h2><div class="dias">${[...Array(GIM_DIAS).keys()].map(i=>{const d=masDias(hoy(),i-GIM_DIAS+1);return `<i class="${di[d]?'f':''}" title="${esc(fecha(d))}${di[d]?', '+di[d]+' cuentas':''}"></i>`}).join('')}</div><p class="muted">Las últimas cinco semanas. Faltar un día no borra nada.</p></div></div></section>`;
+}
+async function gimFin(){
+ const g=S.gim,p=S.miembros[S.uid]?.practica||{},temas={},d=hoy();
+ g.ej.forEach((e,i)=>{const a=temas[e.k]||p.temas?.[e.k]||{b:0,t:0};temas[e.k]={b:a.b+(g.ok[i]?1:0),t:a.t+1}});
+ try{await db.doc('miembros/'+S.uid).update({practica:{temas,dias:{[d]:(p.dias?.[d]||0)+g.ej.length}}})}catch(e){S.msgs.gmsg=errTxt(e);msg('gmsg',S.msgs.gmsg)}
+}
+const tino=(p,t)=>{const d=p-t;return Math.abs(d)<=5?'Te conoces bien.':d>0?'Te sobró confianza.':'Lo hiciste mejor de lo que creías.'};
 let ojo=null;
 function anima(){
  ojo?.disconnect();const cu=view.querySelectorAll('.cuadro');if(!cu.length)return;
@@ -192,10 +261,13 @@ function vContestar(c){
   <p>${ya?'Puedes corregirla hasta que se evalúe el caso. Los cambios se guardan solos en tu entrega.':'Fecha límite: <b>'+esc(fecha(c.entrega))+'</b>.'+(hoy()>c.entrega?' Ya pasó, pero todavía puedes entregar; se marcará como tardía.':'')}</p></div></div>
   ${S.drafts[n]?.decision?`<blockquote class="mia">${esc(S.drafts[n].decision)}</blockquote>`:''}
   ${f.length?`<p class="mal">Te falta:</p><div class="falta">${f.map(([,j,t])=>`<a href="#caso-${esc(n)}-contestar" data-act="paso" data-n="${esc(n)}" data-i="${j}">${t}</a>`).join('')}</div>`:'<p><b>Contestaste todo.</b></p>'}
+  ${c.sondeo?`<div data-extra="voto1" data-n="${esc(n)}"></div>`:''}
+  <h3>¿Cuántos puntos crees que vas a sacar?</h3><p class="muted">No cambia tu calificación. Sirve para que veas qué tan bien mides tu propio trabajo.</p>
+  <div class="pron"><input type="range" min="0" max="100" step="5" data-f="pronostico" data-n="${esc(n)}" aria-label="Tu pronóstico, de 0 a 100"><output data-pron></output></div>
   <h3>Tu Excel (opcional)</h3><p class="muted">Si hiciste cálculos, adjunta tu archivo. Se toma en cuenta al evaluar. Máximo 3 hojas de 120 filas.</p>
   ${x?`<p><b>${esc(x.nombre)}</b>, ${arrO(x.hojas).length} hoja(s) <button data-act="quitax" data-n="${esc(n)}">Quitar</button></p>`:`<input type="file" id="xl" data-n="${esc(n)}" accept=".xlsx,.xls,.csv" aria-label="Adjuntar Excel">`}<p id="xmsg" role="status">${esc(S.msgs.xmsg||'')}</p>
   ${ya?'':`<label class="check"><input type="checkbox" data-aux="leyo" ${leido?'data-si="1"':''}>Ya leí el caso completo</label><label class="check"><input type="checkbox" data-aux="final">Esta es mi postura y la fundamenté</label>
-  <p><button class="primary" data-act="send" data-n="${esc(n)}">Entregar respuesta</button></p>`}<p id="fmsg" role="status">${esc(S.msgs.fmsg||'')}</p>`;
+  <p><button class="primary" data-act="send" data-n="${esc(n)}">Entregar respuesta</button></p>`}<p id="fmsg" role="status">${esc(S.msgs.fmsg||'')}</p>${ya&&c.sondeo?`<div data-extra="grupo" data-n="${esc(n)}"></div>`:''}`;
  }
  return `<section class="mesa"><div class="w"><div class="linea" style="--m:${M}"><canvas data-hilo="linea" data-k="l${esc(n)}" data-partes="${partes(c).map(x=>x.toFixed(2)).join()}" data-semilla="${semilla(n)}" data-nivel="${+c.nivel||1}" data-grueso="4" aria-hidden="true"></canvas>
   ${q.map((_,i)=>[i+1,'Pregunta '+(i+1)]).concat([['','Decisión'],['','Entregar']]).map(([t,l],i)=>`<button data-act="paso" data-paso="${i}" data-n="${esc(n)}" data-i="${i}" style="--i:${i}"${i===p?' class="on" aria-current="step"':''}><i>${t}</i><span>${l}</span></button>`).join('')}</div>
@@ -207,7 +279,7 @@ function vContestar(c){
 function respHTML(r,c){
  const q=c?.preguntas||[];
  return q.map((x,i)=>r['q'+i+'r']?`<h4>${i+1}. ${esc(x.t)}</h4><p class="pre">${esc(r['q'+i+'r'])}</p><p class="pre muted">Fundamento: ${esc(r['q'+i+'f'])}</p>`:'').join('')+
- [['decision','Decisión'],['porque','Por qué'],['plan1','Plan: primera semana'],['plan2','Plan: primer mes'],['plan3','Plan: a 90 días'],['riesgos','Qué puede salir mal'],['respaldo','Qué haría entonces']].map(([k,l])=>r[k]?`<h4>${l}</h4><p class="pre">${esc(r[k])}</p>`:'').join('')+(r.excelNombre?`<p class="muted">Adjuntó ${esc(r.excelNombre)}</p>`:'');
+ [['decision','Decisión'],['porque','Por qué'],['plan1','Plan: primera semana'],['plan2','Plan: primer mes'],['plan3','Plan: a 90 días'],['riesgos','Qué puede salir mal'],['respaldo','Qué haría entonces']].map(([k,l])=>r[k]?`<h4>${l}</h4><p class="pre">${esc(r[k])}</p>`:'').join('')+arrO(c?.sorpresas).map((x,i)=>r['v'+i]?`<h4>Pregunta sorpresa: ${esc(tuyo(x.t))}</h4><p class="pre">${esc(r['v'+i])}</p>`:'').join('')+(r.excelNombre?`<p class="muted">Adjuntó ${esc(r.excelNombre)}</p>`:'');
 }
 function card(r,c){
  return `<article class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(r.apodo)}</h3><span>${chip(r.total)} <b>${+r.total||0}</b>/100</span></div>
@@ -221,7 +293,7 @@ function resultados(e,c){
  const rows=Object.entries(e.resultados||{}).sort((a,b)=>(+b[1].total||0)-(+a[1].total||0)),g=rows[0],yo=e.resultados?.[S.uid],rt=e.rutas||{};
  return `<section><div class="w"><div class="leccion"><p class="muted" style="margin:0 0 8px">La lección</p><p class="lt">${esc(e.leccion)}</p><p class="muted">Para estudiar: ${esc(e.concepto)}</p></div></div></section><section class="band"><div class="w"><h2>Tres respuestas posibles</h2><p class="dilema">Ninguna es la única correcta. Cada una es lo mejor que se puede hacer según cuánto riesgo aceptes.</p><div class="rutas">${Object.keys(RIE).filter(k=>rt[k]).map(k=>{const r=rt[k],q=rows.filter(([,x])=>x.perfil===k).map(([,x])=>x.apodo);return `<article class="ruta">${lineaR(k)}<p><b>${RIE[k][0]}</b></p><h3>${esc(r.titulo)}</h3>${lista('Qué harías',r.haria)}<h4>En números</h4><p>${esc(r.numeros)}</p><h4>Qué ganas</h4><p>${esc(r.gana)}</p><h4>Qué arriesgas</h4><p>${esc(r.arriesga)}</p><h4>Te conviene si</h4><p>${esc(r.conviene)}</p><p><b>Se acercaron a esta:</b> ${q.length?q.map(esc).join(', '):'nadie'}</p></article>`}).join('')}</div>
  ${e.criterio?`<h3>Cómo elegir entre las tres</h3><p class="dilema">${esc(e.criterio)}</p>`:''}</div></section>
- ${yo?`<section><div class="w"><h2>Tu retroalimentación</h2>${card(yo,c)}</div></section>`:''}
+ ${yo?`<section><div class="w"><h2>Tu retroalimentación</h2>${yo.respuesta?.pronostico?`<p class="dilema">Pronosticaste ${esc(yo.respuesta.pronostico)} puntos y sacaste ${+yo.total||0}. ${tino(+yo.respuesta.pronostico,+yo.total||0)}</p>`:''}${card(yo,c)}</div></section>`:''}
  <section><div class="w"><h2>Calificaciones</h2>
  ${g?`<p class="mejor">La mejor respuesta fue la de <b>${esc(g[1].apodo)}</b>, con ${+g[1].total||0} de 100.</p>`:''}
  <div class="scroll"><table class="t"><thead><tr><th>Participante</th><th>Riesgo</th>${CRIT.map(([,l])=>`<th>${l}</th>`).join('')}<th>Total</th><th>Veredicto</th></tr></thead><tbody>
@@ -230,7 +302,9 @@ function resultados(e,c){
  ${e.mencion?.idea?`<h3>Mención honorífica: ${esc(e.mencion.apodo)}</h3><p>${esc(e.mencion.idea)}</p>`:''}
  <div class="md">${md(e.resolucion)}</div>
  ${rows.some(([u])=>u!==S.uid)?`<h2 style="margin-top:36px">Las otras posturas</h2><div class="cards">${rows.filter(([u])=>u!==S.uid).map(([,r])=>card(r,c)).join('')}</div>`:''}
- </div></section>`;
+ </div></section>${c.sondeo?`<section class="band"><div class="w" data-extra="grupo" data-n="${esc(c.num)}"></div></section>`:''}
+ <section${c.sondeo?'':' class="band"'}><div class="w plenaria"><h2>Plenaria</h2><p class="dilema">${esc(tuyo(e.debate||'¿Qué postura de los demás te hizo dudar de la tuya, y qué le contestarías?'))}</p><div data-extra="foro" data-n="${esc(c.num)}"></div>
+ <label for="opino">Tu participación</label><textarea id="opino" data-aux="opino" rows="3" maxlength="1200"></textarea><p><button class="primary" data-act="opina" data-n="${esc(c.num)}">Publicar</button></p><p id="pzmsg" role="status"></p></div></section>`;
 }
 function vOrg(){
  if(!S.owner) return '<section><div class="w"><p>Esta sección es solo para el organizador.</p></div></section>';
@@ -277,9 +351,11 @@ function vPerfil(){
   <p class="muted">Promedio por criterio, sobre 20.</p>
   <h3>Por nivel de dificultad</h3>${porNivel.map(x=>`<div class="crow"><span>${lvl(x.n)} ${NIV[x.n]}</span><div class="bar"><i style="width:${x.p??0}%"></i></div><b>${r0(x.p)}</b></div>`).join('')}
   <h3>Cuánto riesgo suele asumir</h3>${rg.map(x=>`<div class="crow"><span>${RIE[x.k][0]}</span><div class="bar"><i style="width:${x.c/st.length*100}%"></i></div><b>${x.c}</b></div>`).join('')}
+  ${conoce(st)}
  </div><div><h2>Tu lectura como director</h2>${p?`<p class="dilema">${esc(p.resumen)}</p>${lista('Fortalezas',p.fortalezas)}${lista('A mejorar',p.mejorar)}<p class="muted">Actualizado tras el caso ${esc(p.caso)}.</p>`:'<p class="muted">El resumen aparece después de la primera evaluación.</p>'}
   <h3>Caso por caso</h3>${miniHist(st)}</div></div></section>`;
 }
+const conoce=st=>{const a=st.filter(x=>x.pron);if(!a.length)return '';const d=avg(a.map(x=>+x.pron-x.total)),m=avg(a.map(x=>Math.abs(+x.pron-x.total)));return `<h3>Qué tan bien mide su trabajo</h3><p>Sus pronósticos fallan por ${r0(m)} puntos en promedio${a.length>1&&Math.abs(d)>=5?`, casi siempre ${d>0?'por exceso de confianza':'por confiarse de menos'}`:''}.</p>`};
 function vRank(){return `<section><div class="w"><h1>Ranking</h1><p class="muted">Ordenado por promedio, para no castigar a quien faltó una semana.</p>${rankTable()}</div></section>`}
 function vRuta(){
  if(!S.ruta.length) return `<section><div class="w"><h1>Ruta</h1><p class="muted">${S.ok.ruta?'La ruta aún no está cargada.':'Cargando…'}</p></div></section>`;
@@ -292,7 +368,7 @@ let ultimo='',punt=false;
 function render(ya){
  const h=(location.hash||'#inicio').slice(1),m=/^caso-(\d+)(?:-([a-z]+))?$/.exec(h);
  if(!S.uid||!S.dentro){puerta();return}
- const html=(S.err?`<p class="aviso">${esc(S.err)}</p>`:'')+(m?vCaso(m[1],m[2]):({historial:vHist,perfil:vPerfil,ranking:vRank,ruta:vRuta,organizador:vOrg}[h]||vInicio)());
+ const html=(S.err?`<p class="aviso">${esc(S.err)}</p>`:'')+(m?vCaso(m[1],m[2]):({historial:vHist,perfil:vPerfil,ranking:vRank,ruta:vRuta,practica:vPractica,organizador:vOrg}[h]||vInicio)());
  $('#top').hidden=false;$('#me').textContent=S.miembros[S.uid]?.apodo||'';$('#norg').hidden=!S.owner;
  if(html===ultimo){pend=false;tras();return}
  const a=document.activeElement;
@@ -302,7 +378,7 @@ function render(ya){
  view.innerHTML=html;rotula();tras(true);
 }
 function tras(nuevo){
- const a=document.activeElement;
+ pintaExtras();const a=document.activeElement;
  view.querySelectorAll('[data-f]').forEach(t=>{const v=S.drafts[t.dataset.n]?.[t.dataset.f]||'';if(t.type==='radio')t.checked=t.value===v;else if(t!==a&&t.value!==v)t.value=v});
  if(nuevo){
   hilos(view);anima();
@@ -319,6 +395,7 @@ function pintaCons(){
 }
 function estado(){
  const g=$('#guardado');if(g)g.textContent=S.guard;
+ const pr=view.querySelector('[data-pron]');if(pr){const v=S.drafts[view.querySelector('[data-f=pronostico]').dataset.n]?.pronostico;pr.textContent=v?v+' puntos':'Mueve el control'}
  const ct=view.querySelector('[data-cuenta]');if(ct){const k=cuenta($('#f-'+ct.dataset.cuenta)?.value);ct.textContent=k?`${k} ${k===1?'cifra':'cifras'} en tu fundamento`:'Todavía sin cifras'}
  const b=view.querySelector('[data-paso]');if(!b)return;
  const c=caso(b.dataset.n);if(!c)return;
@@ -357,6 +434,7 @@ async function guarda(n,entregar){
   if(S.miembros[S.uid]?.avance?.[n]!==av) m.avance={[n]:av};
   if(entregar){m.entregas={[n]:Date.now()};m.lectura={[n]:S.miembros[S.uid]?.lectura?.[n]||Date.now()}}
   if(Object.keys(m).length) await db.doc('miembros/'+S.uid).update(m);
+  if(c.sondeo&&(entregar||S.mias[n]?.estado==='entregada')){const d=S.drafts[n],v={};if(d.voto0)v.antes=d.voto0;if(d.voto1)v.despues=d.voto1;const j=JSON.stringify(v);if(j!=='{}'&&j!==S.vot[n])try{await db.doc(`votos/${n}/u/${S.uid}`).set(v);S.vot[n]=j}catch{}}
   S.guard='Guardado';
  }catch(e){S.dirty[n]=true;S.guard=errTxt(e);throw e}
  finally{S.saving=false;estado()}
@@ -449,6 +527,14 @@ view.addEventListener('click',async e=>{
  else if(a==='usa'){const x=caso(n).cifras[+i],t=$('#f-'+b.dataset.k),v=t.value;t.value=v+(v&&!v.endsWith('\n')?'\n':'')+x.v+' ('+x.l+'): ';t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();t.setSelectionRange(t.value.length,t.value.length)}
  else if(a==='doc'){S.doc[n]=+i;render(true)}
  else if(a==='hoja'){S.hoja[b.dataset.k]=+i;const ad=b.closest('.adjunto');if(ad)ad.innerHTML=verDoc(S.docs[ad.dataset.n][ad.dataset.doc],ad.dataset.n,+ad.dataset.doc);else if($('#cons'))pintaCons();else render(true)}
+ else if(a==='voto'){const k=b.dataset.k,d=S.drafts[n]??={};if(k==='voto0'&&d.voto0)return;d[k]=caso(n).sondeo.opciones[+i];cambia(n);pintaExtras()}
+ else if(a==='reta')reta(n,+i,+b.dataset.s);
+ else if(a==='listo'){S.reloj=null;pintaExtras()}
+ else if(a==='opina'){const t=String(S.aux.opino||'').trim();if(!t){msg('pzmsg','Escribe tu participación.');return}if(await habla(n,d=>{d.m.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:t.slice(0,1200),ts:Date.now()})})){S.aux.opino='';const o=$('#opino');if(o)o.value='';msg('pzmsg','Publicado.')}}
+ else if(a==='duda')habla(n,d=>{if(d.si[i])delete d.si[i];else d.si[i]=Date.now()});
+ else if(a==='borra')habla(n,d=>{d.m=d.m.filter(x=>x.id!==i)});
+ else if(a==='gim'){S.msgs.gmsg='';S.gim={i:0,ok:[],ej:ronda(+S.casos.at(-1)?.nivel||1,S.miembros[S.uid]?.practica?.temas)};render(true);$('#gnum')?.focus()}
+ else if(a==='gsig'){S.gim.i++;const fin=S.gim.i>=S.gim.ej.length;render(true);if(fin)gimFin();else $('#gnum')?.focus()}
  else if(a==='plano'){S.plano=!S.plano;render(true)}
  else if(a==='bajar')bajar(n,+i);
  else if(a==='copiar')copiar(n,+i);
@@ -462,11 +548,11 @@ view.addEventListener('click',async e=>{
  else if(a==='modo'){S.modo=b.dataset.m;S.msgs.emsg='';ultimo='';puerta()}
  else if(a==='olvide')olvide();
 });
-view.addEventListener('submit',e=>{e.preventDefault();acceso(e.target)});
+view.addEventListener('submit',e=>{e.preventDefault();if(e.target.matches('.gr')){const g=S.gim,x=leeNum($('#gnum').value);if(x==null){msg('gmsg','Escribe solo el número, por ejemplo 12500.');return}g.dijo=x;g.ok[g.i]=acierta(g.ej[g.i],x);document.activeElement?.blur();render(true);view.querySelector('[data-act=gsig]')?.focus();return}acceso(e.target)});
 dlgEl.addEventListener('click',e=>{if(e.target===dlgEl||e.target.closest('[data-act=cerrar]'))cerrar()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlgEl.hidden)cerrar()});
 $('#salir').onclick=async()=>{clearTimeout(tG);if(Object.values(S.dirty).some(Boolean))await Promise.race([guardaTodo(),new Promise(r=>setTimeout(r,4000))]);salir()};
-addEventListener('hashchange',()=>{S.msgs={};render(true);scrollTo(0,0);if(Object.values(S.dirty).some(Boolean))agenda(0)});
+addEventListener('hashchange',()=>{S.msgs={};S.reloj=null;render(true);scrollTo(0,0);if(Object.values(S.dirty).some(Boolean))agenda(0)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&Object.values(S.dirty).some(Boolean))agenda(0)});
 addEventListener('beforeunload',e=>{if(Object.values(S.dirty).some(Boolean)||S.saving)e.preventDefault()});
 addEventListener('scroll',()=>{const bs=view.querySelectorAll('.riel button');if(!bs.length)return;let k=-1;view.querySelectorAll('#texto .cap').forEach((h,i)=>{if(h.getBoundingClientRect().top<innerHeight*.45)k=i});bs.forEach((b,i)=>b.classList.toggle('on',i===k))},{passive:true});
