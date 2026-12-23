@@ -14,6 +14,13 @@ function puntos(o, W, H) {
     for (let i = 0; i <= 160; i++) { const s = i / 160; p.push([6 + s * (W - 12), H * (.5 + sube * .7) - H * sube * 1.4 * s + Math.sin(s * 15) * H * amp * .5 * Math.sin(Math.PI * s)]); }
     return p;
   }
+  if (o.modo === 'linea') {
+    const M = o.partes.length, w = W / M;
+    o.partes.forEach((a, j) => { const f = [r(), r()].map(x => x * 6.283), z = Math.pow(1 - a, .8), k = 2.6 + (+o.nivel || 1) * .5, x0 = j ? (j - .5) * w : -8, x1 = (j + .5) * w;
+      for (let i = 0; i <= 150; i++) { const s = i / 150, e = suave(s / .3) * suave((1 - s) / .3) * z, t = 6.283 * s * k;
+        p.push([mezcla(x0, x1, s) + e * Math.min(w * .22, H * .5) * Math.cos(t + f[0]), y0 + e * H * .36 * (.75 * Math.sin(t * .83 + f[1]) + .25 * Math.sin(t * 1.9 + f[0]))]); } });
+    p.push([W + 8, y0]); return p;
+  }
   const mini = o.modo === 'mini', nudo = mini ? 1 : (o.ancho || .4), N = mini ? 320 : 760;
   const x0 = mini ? 4 : -12, x1 = W * nudo - (mini ? 4 : 0), cx = mini ? W / 2 : W * nudo * .52;
   const RY = H * .43, RX = Math.min(mini ? W * .34 : W * nudo * .44, RY * 1.5), k = 3.6 + (+o.nivel || 1) * 1.5;
@@ -45,15 +52,23 @@ function dibuja(cv, o) {
     if (g >= 4) { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = g * .26; c.stroke(); }
   }
 }
-const lee = cv => { const x = cv.dataset; return { modo: x.hilo, a: +x.a || 0, fin: +x.fin || 0, ancho: +x.ancho || 0, semilla: x.semilla, nivel: x.nivel, grueso: x.grueso, resto: x.resto }; };
+const lee = cv => { const x = cv.dataset; return { modo: x.hilo, a: +x.a || 0, fin: +x.fin || 0, ancho: +x.ancho || 0, semilla: x.semilla, nivel: x.nivel, grueso: x.grueso, resto: x.resto, partes: x.partes?.split(',').map(Number) }; };
 const ro = new ResizeObserver(es => es.forEach(e => { if (!e.target._anima) dibuja(e.target, lee(e.target)); }));
 
+export function linea(cv, partes) {
+  const nuevo = partes.map(x => x.toFixed(2)).join(); if (cv.dataset.partes === nuevo) return;
+  const de = cv._va || lee(cv).partes, t0 = performance.now(), o = lee(cv), turno = cv._turno = (cv._turno || 0) + 1; cv.dataset.partes = nuevo;
+  if (quieto.matches) return dibuja(cv, { ...o, partes });
+  const paso = t => { if (!cv.isConnected || cv._turno !== turno) return; const q = Math.max(0, Math.min(1, (t - t0) / 900)), e = 1 - Math.pow(1 - q, 3);
+    cv._va = partes.map((x, i) => mezcla(de[i] ?? 0, x, e)); dibuja(cv, { ...o, partes: cv._va }); if (q < 1) requestAnimationFrame(paso); else cv._va = null; };
+  requestAnimationFrame(paso);
+}
 export function hilos(raiz) {
   ro.disconnect();
   raiz.querySelectorAll('canvas[data-hilo]').forEach(cv => {
     const o = lee(cv), k = cv.dataset.k, de = k ? previo.get(k) ?? { a: 0, fin: o.ancho } : null;
     if (k) previo.set(k, { a: o.a, fin: o.fin });
-    if (de && !quieto.matches && !document.hidden && (Math.abs(de.a - o.a) > .004 || Math.abs(de.fin - o.fin) > .004)) {
+    if (de && o.modo !== 'linea' && !quieto.matches && !document.hidden && (Math.abs(de.a - o.a) > .004 || Math.abs(de.fin - o.fin) > .004)) {
       const t0 = performance.now(); cv._anima = true;
       const paso = t => { const q = Math.max(0, Math.min(1, (t - t0) / 1300)), e = 1 - Math.pow(1 - q, 3); if (!cv.isConnected) return;
         dibuja(cv, { ...o, a: mezcla(de.a, o.a, e), fin: mezcla(de.fin, o.fin, e) }); if (q < 1) requestAnimationFrame(paso); else cv._anima = false; };
