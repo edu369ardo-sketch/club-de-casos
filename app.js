@@ -1,5 +1,6 @@
 import {listo,db,sesion,entrar,crear,recuperar,salir} from './datos.js';
-import {hilos} from './hilo.js';
+import {hilos,linea} from './hilo.js?v=2';
+import {escena} from './escenas.js?v=2';
 const $=s=>document.querySelector(s),view=$('#view'),dlgEl=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CRIT=[['diagnostico','Diagnóstico'],['numeros','Uso de números'],['decision','Decisión y viabilidad'],['riesgos','Riesgos y legal'],['personas','Personas y ejecución']];
@@ -49,7 +50,7 @@ function rankTable(lim){
 }
 const caso=n=>S.casos.find(x=>x.num===n);
 const evaluado=c=>c.estado==='evaluado'&&S.evals[c.num];
-const claves=c=>{const q=c.preguntas||[],Q=q.length;return[...q.flatMap((_,i)=>[['q'+i+'r',i,`Pregunta ${i+1}: tu respuesta`],['q'+i+'f',i,`Pregunta ${i+1}: tu fundamento`]]),['decision',Q,'Tu decisión'],['perfil',Q,'El nivel de riesgo que asumes'],['porque',Q,'Por qué tu decisión es la mejor'],['plan',Q,'Tu plan de 90 días'],['riesgos',Q,'Qué puede salir mal']]};
+const claves=c=>{const q=c.preguntas||[],Q=q.length;return[...q.flatMap((_,i)=>[['q'+i+'r',i,`Pregunta ${i+1}: tu respuesta`],['q'+i+'f',i,`Pregunta ${i+1}: tu fundamento`]]),['decision',Q,'Tu decisión'],['porque',Q,'Por qué la prefieres'],['plan1',Q,'Plan: primera semana'],['plan2',Q,'Plan: primer mes'],['plan3',Q,'Plan: a 90 días'],['riesgos',Q,'Qué puede salir mal'],['respaldo',Q,'Qué harías entonces']]};
 const faltan=c=>{const d=S.drafts[c.num]||{};return claves(c).filter(([k])=>!String(d[k]||'').trim())};
 const chipR=p=>RIE[p]?`<span class="chip">${RIE[p][0]}</span>`:'';
 const numCelda=v=>typeof v==='number'?v.toLocaleString('es-MX',{maximumFractionDigits:2}):String(v??'');
@@ -63,6 +64,7 @@ function avance(c){
 }
 const POS=[47,63,79,95];
 const semilla=n=>+n*37+5;
+const dibujo=(c,op)=>escena(c.escena||S.ruta.find(r=>r.n===c.num)?.escena,op);
 const ficha=c=>`<p class="ficha"><span>Caso ${esc(c.num)}</span><span>${lvl(+c.nivel||1)} ${esc(NIV[c.nivel]||'')}</span><span>${esc(c.industria)}</span><span>${esc(c.pais)}</span></p>`;
 function vInicio(){
  if(!S.ok.casos) return '<section><div class="w"><p class="muted">Cargando el club…</p></div></section>';
@@ -71,11 +73,11 @@ function vInicio(){
  const ev=evaluado(c),d=diasA(c.entrega),v=avance(c),Q=(c.preguntas||[]).length,n=esc(c.num);
  const ent=Object.values(S.miembros).filter(m=>m.entregas?.[c.num]),algo=v.sin<v.tot;
  const cta=ev?['resultados','Ver resultados']:v.si[3]?['contestar','Revisar mi entrega']:!v.si[0]&&!algo?['leer','Leer el caso']:algo?['contestar','Continuar mi respuesta']:['contestar','Contestar las preguntas'];
- const est=[['leer','Leer',v.si[0]?'Listo':'El caso completo',''],['contestar','Contestar',v.si[1]?'Listo':Q+' preguntas',0],['contestar','Decidir',v.si[2]?'Listo':'Postura y riesgo',Q],['contestar','Entregar',v.si[3]?'Entregado':fecha(c.entrega),Q+1]];
+ const est=[['leer','Leer',v.si[0]?'Listo':'El caso completo',''],['contestar','Contestar',v.si[1]?'Listo':Q+' preguntas',0],['contestar','Decidir',v.si[2]?'Listo':'Tu postura y tu plan',Q],['contestar','Entregar',v.si[3]?'Entregado':fecha(c.entrega),Q+1]];
  const hechas=v.ya<0?4:v.ya,fin=ev?1.02:hechas?POS[hechas-1]/100:.4;
  let h=`<section class="band portada"><div class="w"><div class="cab"><div>${ficha(c)}<h1>${esc(c.titulo)}</h1><p class="dilema">${esc(c.dilema)}</p>
   <div class="row"><a class="btn primary" href="#caso-${n}-${cta[0]}">${cta[1]}</a><a class="btn" href="#caso-${n}-documentos">Ver documentos</a></div></div>
-  <p class="plazo">${ev?'<span>Caso evaluado<br><small>Ya hay resultados</small></span>':d<0?`<span>Plazo vencido<br><small>Era el ${esc(fecha(c.entrega))}</small></span>`:`<b>${d}</b><span>${d===1?'día':'días'} para entregar<br><small>${esc(fecha(c.entrega))}</small></span>`}</p></div>
+  <div class="lateral">${dibujo(c)}<p class="plazo">${ev?'<span>Caso evaluado<br><small>Ya hay resultados</small></span>':d<0?`<span>Plazo vencido<br><small>Era el ${esc(fecha(c.entrega))}</small></span>`:`<b>${d}</b><span>${d===1?'día':'días'} para entregar<br><small>${esc(fecha(c.entrega))}</small></span>`}</p></div></div>
   <div class="camino"><canvas data-hilo="hero" data-k="p${n}" data-a="${v.a.toFixed(3)}" data-fin="${fin}" data-ancho=".4" data-nivel="${+c.nivel||1}" data-semilla="${semilla(c.num)}" data-grueso="6"${ev?'':' data-resto="1"'} role="img" aria-label="Hilo del caso: ${hechas} de 4 pasos listos"></canvas>
   ${ev?'':est.map(([s,t,x,p],i)=>`<a class="est${v.si[i]?' si':i===v.ya?' ya':''}" style="left:${POS[i]}%" href="#caso-${n}-${s}"${p===''?'':` data-act="salta" data-n="${n}" data-i="${p}"`}><i></i><b>${t}</b><span>${esc(x)}</span></a>`).join('')}</div>
   <p class="muted" style="margin:18px 0 0">${ent.length?`Ya entregaron ${ent.length} de ${Object.keys(S.miembros).length}: ${ent.map(m=>esc(m.apodo)).join(', ')}.`:'Nadie ha entregado todavía.'}</p></div></section>`+cifras(c);
@@ -94,8 +96,8 @@ function vCaso(n,sub){
  if(!c) return `<section><div class="w"><h1>Caso ${esc(n)}</h1><p class="muted">${S.ok.casos?'Este caso todavía no se publica.':'Cargando…'}</p></div></section>`;
  const ev=evaluado(c);
  if(!sub||(sub==='resultados'&&!ev)||(sub==='contestar'&&ev)) sub=ev?'resultados':'leer';
- const tabs=[['leer','Leer el caso'],['documentos','Documentos'],ev?['resultados','Resultados']:['contestar','Contestar y entregar']],v=avance(c);
- return `<section class="band cabeza"><div class="w"><div class="cab"><div>${ficha(c)}<h1>${esc(c.titulo)}</h1></div><canvas data-hilo="mini" data-k="c${esc(n)}" data-a="${v.a.toFixed(3)}" data-nivel="${+c.nivel||1}" data-semilla="${semilla(n)}" data-grueso="4" aria-hidden="true"></canvas></div>
+ const tabs=[['leer','Leer el caso'],['documentos','Documentos'],ev?['resultados','Resultados']:['contestar','Contestar y entregar']];
+ return `<section class="band cabeza"><div class="w"><div class="cab"><div>${ficha(c)}<h1>${esc(c.titulo)}</h1></div>${dibujo(c)}</div>
   <nav class="pasos" aria-label="Partes del caso">${tabs.map(([k,l])=>`<a href="#caso-${esc(n)}-${k}"${k===sub?' class="on" aria-current="page"':''}>${l}</a>`).join('')}</nav></div></section>`+
   ({leer:vLeer,documentos:vDocs,contestar:vContestar,resultados:x=>resultados(ev,x)}[sub]||vLeer)(c);
 }
@@ -137,36 +139,46 @@ function vDocs(c){
  ${pen.map(p=>`<div class="qa"><b>${esc(p.t)}</b><p class="muted">Pendiente de respuesta. Lo pidió ${esc(nombre(p.u))}</p></div>`).join('')}
  ${evaluado(c)?'':S.miembros[S.uid]?`<label for="pide">¿Qué información necesitas y para qué?</label><textarea id="pide" data-aux="pide" rows="3" maxlength="500"></textarea><p><button data-act="pedir" data-n="${esc(n)}">Enviar solicitud</button></p><p id="pmsg" role="status">${esc(S.msgs.pmsg||'')}</p>`:'<p>Primero <a href="#inicio">únete al club</a>.</p>'}</div></section>`;
 }
+const PLAN=[['plan1','Primera semana','Lo urgente. Quién y qué.'],['plan2','Primer mes','Lo que cambia y cómo lo mides.'],['plan3','A 90 días','Cómo se ve resuelto.']];
+const cuenta=t=>(String(t||'').match(/\d[\d.,]*/g)||[]).length;
+const partes=c=>{const f=faltan(c),k=claves(c),Q=(c.preguntas||[]).length;return[...Array(Q+1).keys()].map(i=>1-f.filter(x=>x[1]===i).length/k.filter(x=>x[1]===i).length).concat(S.mias[c.num]?.estado==='entregada'?1:0)};
+const AVION='<svg class="papel" viewBox="0 0 320 130" aria-hidden="true"><path class="estela" pathLength="1" d="M4 100c40 0 34-60 74-60s34 66 4 66-20-50 24-46 60 44 104 12"/><g class="nave"><path d="M214 74l88-50-40 82-18-22z"/><path d="M302 24l-58 60-2 26 14-14"/></g></svg>';
 function vContestar(c){
  const n=c.num,q=c.preguntas||[],Q=q.length;cargaDocs(n);
  const gate=!S.ok.miembros||!S.ok.mias?'Cargando tu respuesta…':!S.miembros[S.uid]?'Cargando tu perfil…':'';
  if(gate) return `<section><div class="w"><p class="dilema">${gate}</p></div></section>`;
- const p=Math.min(S.paso[n]||0,Q+1),ta=(k,l,ph,r=6)=>`<label for="f-${k}">${l}</label><textarea id="f-${k}" data-f="${k}" data-n="${esc(n)}" rows="${r}" placeholder="${esc(ph)}"></textarea>`;
+ const p=Math.min(S.paso[n]||0,Q+1),M=Q+2,ta=(k,l,ph,r=5,cl='')=>`<div class="papelito ${cl}"><label for="f-${k}">${l}</label><textarea id="f-${k}" data-f="${k}" data-n="${esc(n)}" rows="${r}" placeholder="${esc(ph)}"></textarea></div>`;
  let b;
- if(p<Q) b=`<p class="muted" style="margin:0 0 6px">Pregunta ${p+1} de ${Q}</p><p class="lt">${esc(q[p].t)}</p><p class="muted">${esc(q[p].ayuda)}</p>
-  ${ta('q'+p+'r','Tu respuesta','Contesta directo, en pocas líneas.')}${ta('q'+p+'f','¿Por qué? Fundaméntalo','Qué cifras, cálculos, cláusulas o hechos del caso lo respaldan.')}`;
- else if(p===Q) b=`<h2>Tu decisión</h2>${ta('decision','¿Qué harías?','Una o dos frases, sin rodeos.',3)}
-  <p style="font-weight:600;margin:22px 0 0">¿Cuánto riesgo asumes con esa decisión?</p><div class="riesgos">${Object.entries(RIE).map(([k,[t,d]])=>`<label class="op"><input type="radio" name="perfil" value="${k}" data-f="perfil" data-n="${esc(n)}">${lineaR(k)}<b>${t}</b>${d}</label>`).join('')}</div>
-  ${ta('porque','¿Por qué es mejor que las otras opciones?','Compárala con lo que descartaste.')}${ta('plan','Tu plan para los próximos 90 días','Pasos en orden, con responsable y fecha.')}${ta('riesgos','¿Qué puede salir mal y qué harías?','Riesgos legales, financieros, de personas y de terceros.')}`;
+ if(p<Q) b=`<h2 class="preg">${esc(q[p].t)}</h2><p class="pista">${esc(q[p].ayuda)}</p>
+  <div class="cadena">${ta('q'+p+'r','Lo que pienso','Contesta directo, en pocas líneas.',4,'fuerte')}
+  ${ta('q'+p+'f','Lo que lo sostiene','Cifras, cálculos, cláusulas o hechos del caso.',6)}
+  <div class="usar"><span>Usar un dato:</span>${arrO(c.cifras).map((x,i)=>`<button data-act="usa" data-n="${esc(n)}" data-k="q${p}f" data-i="${i}" title="${esc(x.l)}">${esc(x.v)}</button>`).join('')}<b data-cuenta="q${p}f" role="status"></b></div></div>`;
+ else if(p===Q) b=`<h2 class="preg">Te toca decidir</h2>
+  <div class="cadena">${ta('decision','Yo haría esto','Una o dos frases, sin rodeos.',3,'fuerte grande')}${ta('porque','Y lo prefiero a las otras salidas porque','Compáralo con lo que descartaste.',4)}</div>
+  <h3>Tu plan de 90 días</h3><div class="plan cadena">${PLAN.map(([k,l,h])=>ta(k,l,h,3)).join('')}</div>
+  <h3>Si las cosas se complican</h3><div class="espejo">${ta('riesgos','Qué puede salir mal','Lo legal, el dinero, las personas y los terceros.',5)}${ta('respaldo','Qué harías entonces','Tu salida para cada riesgo.',5)}</div>`;
  else{
   const f=faltan(c),x=S.drafts[n]?.excel,ya=S.mias[n]?.estado==='entregada',leido=S.miembros[S.uid]?.lectura?.[n];
-  b=`<h2>${ya?'Tu respuesta está entregada':'Revisa y entrega'}</h2>
-  <p>${ya?'Puedes corregirla hasta que se evalúe el caso. Los cambios se guardan solos en tu entrega.':'Fecha límite: <b>'+esc(fecha(c.entrega))+'</b>.'+(hoy()>c.entrega?' Ya pasó, pero todavía puedes entregar; se marcará como tardía.':'')}</p>
-  ${f.length?`<p class="mal">Te falta:</p><ul>${f.map(([,j,t])=>`<li><a href="#caso-${esc(n)}-contestar" data-act="paso" data-n="${esc(n)}" data-i="${j}">${t}</a></li>`).join('')}</ul>`:'<p><b>Contestaste todo.</b></p>'}
+  b=`<div class="envio${ya?' enviado':''}">${AVION}<div><h2 class="preg">${ya?'Respuesta entregada':'Revisa y entrega'}</h2>
+  <p>${ya?'Puedes corregirla hasta que se evalúe el caso. Los cambios se guardan solos en tu entrega.':'Fecha límite: <b>'+esc(fecha(c.entrega))+'</b>.'+(hoy()>c.entrega?' Ya pasó, pero todavía puedes entregar; se marcará como tardía.':'')}</p></div></div>
+  ${S.drafts[n]?.decision?`<blockquote class="mia">${esc(S.drafts[n].decision)}</blockquote>`:''}
+  ${f.length?`<p class="mal">Te falta:</p><div class="falta">${f.map(([,j,t])=>`<a href="#caso-${esc(n)}-contestar" data-act="paso" data-n="${esc(n)}" data-i="${j}">${t}</a>`).join('')}</div>`:'<p><b>Contestaste todo.</b></p>'}
   <h3>Tu Excel (opcional)</h3><p class="muted">Si hiciste cálculos, adjunta tu archivo. Se toma en cuenta al evaluar. Máximo 3 hojas de 120 filas.</p>
   ${x?`<p><b>${esc(x.nombre)}</b>, ${arrO(x.hojas).length} hoja(s) <button data-act="quitax" data-n="${esc(n)}">Quitar</button></p>`:`<input type="file" id="xl" data-n="${esc(n)}" accept=".xlsx,.xls,.csv" aria-label="Adjuntar Excel">`}<p id="xmsg" role="status">${esc(S.msgs.xmsg||'')}</p>
   ${ya?'':`<label class="check"><input type="checkbox" data-aux="leyo" ${leido?'data-si="1"':''}>Ya leí el caso completo</label><label class="check"><input type="checkbox" data-aux="final">Esta es mi postura y la fundamenté</label>
   <p><button class="primary" data-act="send" data-n="${esc(n)}">Entregar respuesta</button></p>`}<p id="fmsg" role="status">${esc(S.msgs.fmsg||'')}</p>`;
  }
- return `<section><div class="w trabajo"><div><div class="nums">${q.map((_,i)=>i+1+'').concat('Decisión','Entregar').map((t,i)=>`<button data-act="paso" data-paso="${i}" data-n="${esc(n)}" data-i="${i}"${i===p?' class="on" aria-current="step"':''}>${t}</button>`).join('')}</div>${b}
-  <div class="row" style="margin-top:22px">${p?`<button data-act="paso" data-n="${esc(n)}" data-i="${p-1}">Anterior</button>`:''}${p<=Q?`<button class="primary" data-act="paso" data-n="${esc(n)}" data-i="${p+1}">Siguiente</button>`:''}<span id="guardado" class="muted" role="status"></span></div>
+ return `<section class="mesa"><div class="w"><div class="linea" style="--m:${M}"><canvas data-hilo="linea" data-k="l${esc(n)}" data-partes="${partes(c).map(x=>x.toFixed(2)).join()}" data-semilla="${semilla(n)}" data-nivel="${+c.nivel||1}" data-grueso="4" aria-hidden="true"></canvas>
+  ${q.map((_,i)=>[i+1,'Pregunta '+(i+1)]).concat([['','Decisión'],['','Entregar']]).map(([t,l],i)=>`<button data-act="paso" data-paso="${i}" data-n="${esc(n)}" data-i="${i}" style="--i:${i}"${i===p?' class="on" aria-current="step"':''}><i>${t}</i><span>${l}</span></button>`).join('')}</div>
+  <div class="trabajo${S.sola?' sola':''}"><div class="escrito">${b}
+  <div class="row pie">${p?`<button data-act="paso" data-n="${esc(n)}" data-i="${p-1}">Anterior</button>`:''}${p<=Q?`<button class="primary" data-act="paso" data-n="${esc(n)}" data-i="${p+1}">Siguiente</button>`:''}<button class="suave" data-act="sola">${S.sola?'Ver el caso al lado':'Escribir a pantalla completa'}</button><span id="guardado" class="muted" role="status"></span></div>
   <p class="muted">Tu respuesta solo la ven tú y el organizador hasta que el caso se evalúe; después la ve todo el club.</p></div>
-  <aside class="lado"><label for="consulta" style="margin-top:0">Consultar mientras contestas</label><select id="consulta" data-n="${esc(n)}"><option value="caso">El caso completo</option>${arrO(S.docs[n]).map((d,i)=>`<option value="${i}">${esc(d.titulo)}</option>`).join('')}</select><div id="cons"></div></aside></div></section>`;
+  ${S.sola?'':`<aside class="lado"><label for="consulta" style="margin-top:0">Consultar mientras contestas</label><select id="consulta" data-n="${esc(n)}"><option value="caso">El caso completo</option>${arrO(S.docs[n]).map((d,i)=>`<option value="${i}">${esc(d.titulo)}</option>`).join('')}</select><div id="cons"></div></aside>`}</div></div></section>`;
 }
 function respHTML(r,c){
  const q=c?.preguntas||[];
  return q.map((x,i)=>r['q'+i+'r']?`<h4>${i+1}. ${esc(x.t)}</h4><p class="pre">${esc(r['q'+i+'r'])}</p><p class="pre muted">Fundamento: ${esc(r['q'+i+'f'])}</p>`:'').join('')+
- [['decision','Decisión'],['porque','Por qué'],['plan','Plan de 90 días'],['riesgos','Riesgos']].map(([k,l])=>r[k]?`<h4>${l}</h4><p class="pre">${esc(r[k])}</p>`:'').join('')+(r.excelNombre?`<p class="muted">Adjuntó ${esc(r.excelNombre)}</p>`:'');
+ [['decision','Decisión'],['porque','Por qué'],['plan1','Plan: primera semana'],['plan2','Plan: primer mes'],['plan3','Plan: a 90 días'],['riesgos','Qué puede salir mal'],['respaldo','Qué haría entonces']].map(([k,l])=>r[k]?`<h4>${l}</h4><p class="pre">${esc(r[k])}</p>`:'').join('')+(r.excelNombre?`<p class="muted">Adjuntó ${esc(r.excelNombre)}</p>`:'');
 }
 function card(r,c){
  return `<article class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${esc(r.apodo)}</h3><span>${chip(r.total)} <b>${+r.total||0}</b>/100</span></div>
@@ -178,8 +190,8 @@ function card(r,c){
 }
 function resultados(e,c){
  const rows=Object.entries(e.resultados||{}).sort((a,b)=>(+b[1].total||0)-(+a[1].total||0)),g=rows[0],yo=e.resultados?.[S.uid],rt=e.rutas||{};
- return `<section><div class="w"><div class="leccion"><p class="muted" style="margin:0 0 8px">La lección</p><p class="lt">${esc(e.leccion)}</p><p class="muted">Para estudiar: ${esc(e.concepto)}</p></div></div></section><section class="band"><div class="w"><h2>Tres caminos, según el riesgo que quieras asumir</h2><div class="rutas">${Object.keys(RIE).filter(k=>rt[k]).map(k=>{const r=rt[k],q=rows.filter(([,x])=>x.perfil===k).map(([,x])=>x.apodo);return `<article class="ruta${e.recomendada===k?' rec':''}">${lineaR(k)}<p><b>${RIE[k][0]}${e.recomendada===k?', la recomendada':''}</b></p><h3>${esc(r.titulo)}</h3>${lista('Qué harías',r.haria)}<h4>En números</h4><p>${esc(r.numeros)}</p><h4>Qué ganas</h4><p>${esc(r.gana)}</p><h4>Qué arriesgas</h4><p>${esc(r.arriesga)}</p><h4>Te conviene si</h4><p>${esc(r.conviene)}</p><p><b>La eligieron:</b> ${q.length?q.map(esc).join(', '):'nadie'}</p></article>`}).join('')}</div>
- ${e.porqueRecomendada?`<p class="dilema" style="margin-top:20px">${esc(e.porqueRecomendada)}</p>`:''}</div></section>
+ return `<section><div class="w"><div class="leccion"><p class="muted" style="margin:0 0 8px">La lección</p><p class="lt">${esc(e.leccion)}</p><p class="muted">Para estudiar: ${esc(e.concepto)}</p></div></div></section><section class="band"><div class="w"><h2>Tres respuestas posibles</h2><p class="dilema">Ninguna es la única correcta. Cada una es lo mejor que se puede hacer según cuánto riesgo aceptes.</p><div class="rutas">${Object.keys(RIE).filter(k=>rt[k]).map(k=>{const r=rt[k],q=rows.filter(([,x])=>x.perfil===k).map(([,x])=>x.apodo);return `<article class="ruta">${lineaR(k)}<p><b>${RIE[k][0]}</b></p><h3>${esc(r.titulo)}</h3>${lista('Qué harías',r.haria)}<h4>En números</h4><p>${esc(r.numeros)}</p><h4>Qué ganas</h4><p>${esc(r.gana)}</p><h4>Qué arriesgas</h4><p>${esc(r.arriesga)}</p><h4>Te conviene si</h4><p>${esc(r.conviene)}</p><p><b>Se acercaron a esta:</b> ${q.length?q.map(esc).join(', '):'nadie'}</p></article>`}).join('')}</div>
+ ${e.criterio?`<h3>Cómo elegir entre las tres</h3><p class="dilema">${esc(e.criterio)}</p>`:''}</div></section>
  ${yo?`<section><div class="w"><h2>Tu retroalimentación</h2>${card(yo,c)}</div></section>`:''}
  <section><div class="w"><h2>Calificaciones</h2>
  ${g?`<p class="mejor">La mejor respuesta fue la de <b>${esc(g[1].apodo)}</b>, con ${+g[1].total||0} de 100.</p>`:''}
@@ -243,8 +255,8 @@ function vRank(){return `<section><div class="w"><h1>Ranking</h1><p class="muted
 function vRuta(){
  if(!S.ruta.length) return `<section><div class="w"><h1>Ruta</h1><p class="muted">${S.ok.ruta?'La ruta aún no está cargada.':'Cargando…'}</p></div></section>`;
  const DE=['','Un solo negocio, un solo problema.','Dos problemas a la vez y, a veces, dos países.','Empresas grandes, información incompleta.','Corporativos en bolsa y varias legislaciones.'];
- return `<section class="band"><div class="w"><h1>52 casos, cada vez más enredados</h1><p class="dilema">De una panadería a un consejo de administración. Entre más difícil el caso, más vueltas tiene su hilo; cuando se evalúa, el hilo se endereza.</p></div></section>`+
- [1,2,3,4].map(n=>`<section><div class="w"><div class="nivhead"><h2>${NIV[n]}</h2><span class="muted">${DE[n]}</span></div><div class="malla">${S.ruta.filter(r=>+r.nivel===n).map(r=>{const c=caso(r.n),e=S.evals[r.n],viva=c&&!e,m=e?.resultados?.[S.uid],T=c?'a':'div';return `<${T} class="pieza${viva?' viva':''}"${c?` href="#caso-${esc(r.n)}"`:''}><canvas class="${e?'tinta':viva?'':'gris'}" data-hilo="mini" data-a="${e?1:viva?avance(c).a.toFixed(2):0}" data-nivel="${n}" data-semilla="${semilla(r.n)}" data-grueso="${viva?3.5:2.2}" aria-hidden="true"></canvas><b>${esc(r.n)}. ${esc(r.industria)}</b><span>${esc(r.pais)}</span><span>${m?`Tu puntaje: ${+m.total||0}`:e?'Evaluado':viva?'En curso':esc(r.tema)}</span></${T}>`}).join('')}</div></div></section>`).join('');
+ return `<section class="band"><div class="w"><h1>${S.ruta.length} casos, cada vez más enredados</h1><p class="dilema">De una fábrica de hielo a un consejo de administración. Entre más difícil el caso, más vueltas tiene su hilo; cuando se evalúa, el hilo se endereza. Cada caso se abre en su semana.</p></div></section>`+
+ [1,2,3,4].map(n=>`<section><div class="w"><div class="nivhead"><h2>${NIV[n]}</h2><span class="muted">${DE[n]}</span></div><div class="malla">${S.ruta.filter(r=>+r.nivel===n).map(r=>{const c=caso(r.n),e=S.evals[r.n],viva=c&&!e,m=e?.resultados?.[S.uid],T=c?'a':'div';return `<${T} class="pieza${viva?' viva':''}"${c?` href="#caso-${esc(r.n)}"`:''}>${escena(r.escena,{piso:false})}<canvas class="${e?'tinta':viva?'':'gris'}" data-hilo="mini" data-a="${e?1:viva?avance(c).a.toFixed(2):0}" data-nivel="${n}" data-semilla="${semilla(r.n)}" data-grueso="${viva?3.5:2.2}" aria-hidden="true"></canvas><b>${esc(r.n)}. ${esc(r.industria)}</b><span>${esc(r.pais)}</span><span>${m?`Tu puntaje: ${+m.total||0}`:e?'Evaluado':viva?'En curso':esc(r.tema)}</span></${T}>`}).join('')}</div></div></section>`).join('');
 }
 /* ---------- render ---------- */
 let ultimo='',punt=false;
@@ -278,10 +290,12 @@ function pintaCons(){
 }
 function estado(){
  const g=$('#guardado');if(g)g.textContent=S.guard;
+ const ct=view.querySelector('[data-cuenta]');if(ct){const k=cuenta($('#f-'+ct.dataset.cuenta)?.value);ct.textContent=k?`${k} ${k===1?'cifra':'cifras'} en tu fundamento`:'Todavía sin cifras'}
  const b=view.querySelector('[data-paso]');if(!b)return;
  const c=caso(b.dataset.n);if(!c)return;
  const f=new Set(faltan(c).map(x=>x[1])),Q=(c.preguntas||[]).length;
  view.querySelectorAll('[data-paso]').forEach(x=>{const i=+x.dataset.paso;x.classList.toggle('ok',i<=Q?!f.has(i):S.mias[c.num]?.estado==='entregada')});
+ const cv=view.querySelector('[data-hilo=linea]');if(cv)linea(cv,partes(c));
 }
 function drawCharts(){
  const svg=document.getElementById('prog');if(!svg)return;
@@ -402,6 +416,8 @@ view.addEventListener('click',async e=>{
  if(a==='salta')S.paso[n]=+i;
  else if(a==='paso'){e.preventDefault();S.paso[n]=+i;S.msgs.fmsg='';render(true);scrollTo(0,0);if(S.dirty[n])agenda(0)}
  else if(a==='send')entregar(n);
+ else if(a==='sola'){S.sola=!S.sola;render(true)}
+ else if(a==='usa'){const x=caso(n).cifras[+i],t=$('#f-'+b.dataset.k),v=t.value;t.value=v+(v&&!v.endsWith('\n')?'\n':'')+x.v+' ('+x.l+'): ';t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();t.setSelectionRange(t.value.length,t.value.length)}
  else if(a==='doc'){S.doc[n]=+i;render(true)}
  else if(a==='hoja'){S.hoja[b.dataset.k]=+i;if($('#cons'))pintaCons();else render(true)}
  else if(a==='bajar')bajar(n,+i);
