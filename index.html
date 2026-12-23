@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Club de Casos</title>
+<meta name="description" content="Un caso de negocio cada semana. Léelo, decide y fundamenta tu postura.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e4e8ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1a2a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314233a'/%3E%3Cpath d='M4 32c10 0 8-16 20-16s14 30 2 30-10-24 6-24 10 10 28 10' fill='none' stroke='%23e5483f' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="top" id="top" hidden>
+  <a class="brand" href="#inicio">Club de Casos</a>
+  <nav id="nav" class="scroll" aria-label="Secciones">
+    <a href="#inicio">Caso de la semana</a>
+    <a href="#ruta">Ruta</a>
+    <a href="#historial">Historial</a>
+    <a href="#perfil">Perfil</a>
+    <a href="#ranking">Ranking</a>
+    <a href="#organizador" id="norg" hidden>Organizador</a>
+  </nav>
+  <span id="me"></span>
+  <button id="salir" class="suave">Salir</button>
+</header>
+<main id="view"><section><div class="w"><p class="muted">Cargando el club…</p></div></section></main>
+<div id="dlg" class="dlg" hidden></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
