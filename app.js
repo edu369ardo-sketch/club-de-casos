@@ -1,6 +1,7 @@
 import {listo,db,sesion,entrar,crear,recuperar,salir} from './datos.js';
-import {hilos,linea} from './hilo.js?v=2';
-import {escena} from './escenas.js?v=2';
+import {hilos,linea} from './hilo.js?v=3';
+import {escena} from './escenas.js?v=3';
+import {teatro,actua} from './historia.js?v=3';
 const $=s=>document.querySelector(s),view=$('#view'),dlgEl=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CRIT=[['diagnostico','Diagnóstico'],['numeros','Uso de números'],['decision','Decisión y viabilidad'],['riesgos','Riesgos y legal'],['personas','Personas y ejecución']];
@@ -19,7 +20,7 @@ const masDias=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const fecha=s=>s?pd(s).toLocaleDateString('es-MX',{weekday:'short',day:'numeric',month:'short'}):'';
 const diasA=s=>{const t=new Date();t.setHours(0,0,0,0);return Math.round((pd(s)-t)/864e5)};
 const md=t=>{
- if(window.marked&&window.DOMPurify) return DOMPurify.sanitize(marked.parse(String(t||'')),{FORBID_TAGS:['style','form','input','button','textarea','select'],FORBID_ATTR:['style','color','bgcolor']});
+ if(window.marked&&window.DOMPurify) return DOMPurify.sanitize(marked.parse(tuyoMd(t||'')),{FORBID_TAGS:['style','form','input','button','textarea','select'],FORBID_ATTR:['style','color','bgcolor']});
  return '<p class="pre">'+esc(t)+'</p>';
 };
 const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
@@ -64,6 +65,9 @@ function avance(c){
 }
 const POS=[47,63,79,95];
 const semilla=n=>+n*37+5;
+const yoSoy=()=>(S.miembros[S.uid]?.apodo||'').trim()||'Tú';
+const tuyo=t=>String(t??'').replaceAll('{nombre}',yoSoy());
+const tuyoMd=t=>String(t??'').replaceAll('{nombre}',yoSoy().replace(/[\\`*_[\]<>#|~]/g,''));
 const dibujo=(c,op)=>escena(c.escena||S.ruta.find(r=>r.n===c.num)?.escena,op);
 const ficha=c=>`<p class="ficha"><span>Caso ${esc(c.num)}</span><span>${lvl(+c.nivel||1)} ${esc(NIV[c.nivel]||'')}</span><span>${esc(c.industria)}</span><span>${esc(c.pais)}</span></p>`;
 function vInicio(){
@@ -75,7 +79,7 @@ function vInicio(){
  const cta=ev?['resultados','Ver resultados']:v.si[3]?['contestar','Revisar mi entrega']:!v.si[0]&&!algo?['leer','Leer el caso']:algo?['contestar','Continuar mi respuesta']:['contestar','Contestar las preguntas'];
  const est=[['leer','Leer',v.si[0]?'Listo':'El caso completo',''],['contestar','Contestar',v.si[1]?'Listo':Q+' preguntas',0],['contestar','Decidir',v.si[2]?'Listo':'Tu postura y tu plan',Q],['contestar','Entregar',v.si[3]?'Entregado':fecha(c.entrega),Q+1]];
  const hechas=v.ya<0?4:v.ya,fin=ev?1.02:hechas?POS[hechas-1]/100:.4;
- let h=`<section class="band portada"><div class="w"><div class="cab"><div>${ficha(c)}<h1>${esc(c.titulo)}</h1><p class="dilema">${esc(c.dilema)}</p>
+ let h=`<section class="band portada"><div class="w"><div class="cab"><div>${ficha(c)}<h1>${esc(c.titulo)}</h1><p class="dilema">${esc(tuyo(c.dilema))}</p>
   <div class="row"><a class="btn primary" href="#caso-${n}-${cta[0]}">${cta[1]}</a><a class="btn" href="#caso-${n}-documentos">Ver documentos</a></div></div>
   <div class="lateral">${dibujo(c)}<p class="plazo">${ev?'<span>Caso evaluado<br><small>Ya hay resultados</small></span>':d<0?`<span>Plazo vencido<br><small>Era el ${esc(fecha(c.entrega))}</small></span>`:`<b>${d}</b><span>${d===1?'día':'días'} para entregar<br><small>${esc(fecha(c.entrega))}</small></span>`}</p></div></div>
   <div class="camino"><canvas data-hilo="hero" data-k="p${n}" data-a="${v.a.toFixed(3)}" data-fin="${fin}" data-ancho=".4" data-nivel="${+c.nivel||1}" data-semilla="${semilla(c.num)}" data-grueso="6"${ev?'':' data-resto="1"'} role="img" aria-label="Hilo del caso: ${hechas} de 4 pasos listos"></canvas>
@@ -101,11 +105,36 @@ function vCaso(n,sub){
   <nav class="pasos" aria-label="Partes del caso">${tabs.map(([k,l])=>`<a href="#caso-${esc(n)}-${k}"${k===sub?' class="on" aria-current="page"':''}>${l}</a>`).join('')}</nav></div></section>`+
   ({leer:vLeer,documentos:vDocs,contestar:vContestar,resultados:x=>resultados(ev,x)}[sub]||vLeer)(c);
 }
+/* leer: cada sección con historia es un escenario fijo detrás del texto; los documentos van donde se necesitan */
+const partir=(c)=>{const a=String(c.contenido||'').split(/^## (.+)$/m),o=[];if(a[0].trim())o.push(['',a[0]]);for(let i=1;i<a.length;i+=2)o.push([a[i].trim(),a[i+1]]);return o};
+const pasosDe=t=>{const x=document.createElement('template');x.innerHTML=md(t);return[...x.content.children].flatMap(e=>/^[UO]L$/.test(e.tagName)?[...e.children].map(l=>`<div>${l.innerHTML}</div>`):[e.outerHTML])};
+const adjunto=(c,i)=>{const d=S.docs[c.num]?.[i];return d?`<article class="adjunto" id="doc-${i}" data-doc="${i}" data-n="${esc(c.num)}">${verDoc(d,c.num,i)}</article>`:''};
 function vLeer(c){
- const n=c.num,ev=evaluado(c),sec=[...String(c.contenido||'').matchAll(/^## (.+)$/gm)].map(m=>m[1]),leido=S.miembros[S.uid]?.lectura?.[n];
- return `<section><div class="w leer"><article class="md" id="texto">${md(c.contenido)}</article><aside class="indice"><b>En este caso</b>${sec.map((s,i)=>`<button data-act="ir" data-i="${i}">${esc(s)}</button>`).join('')}</aside></div></section>
+ const n=c.num,ev=evaluado(c),sec=partir(c),leido=S.miembros[S.uid]?.lectura?.[n],ds=S.docs[n],an=c.anexos||{},hi=c.historia||{};cargaDocs(n);
+ const puestos=new Set(Object.values(an).flat()),resto=arrO(ds).map((_,i)=>i).filter(i=>!puestos.has(i)),papeles=a=>ds?arrO(a).map(i=>adjunto(c,i)).join(''):arrO(a).length?'<p class="muted">Cargando documentos…</p>':'';
+ const cap=(s,i)=>s?`<h2 class="cap" id="cap-${i}">${esc(s)}</h2>`:'';
+ const cuerpo=sec.map(([s,t],i)=>{
+  const h=hi[s],doc=papeles(an[s]);
+  if(h?.pasos&&!S.plano) return `<section class="cuadro" data-sec="${esc(s)}"><div class="escenario">${teatro(h,c.elenco||{},yoSoy())}</div><div class="relato md">${cap(s,i)}${pasosDe(t).map((x,k)=>`<div class="paso" data-i="${k}">${x}</div>`).join('')}</div></section>${doc?`<section><div class="w papeles">${doc}</div></section>`:''}`;
+  if(h?.dibujos&&!S.plano) return `<section class="band"><div class="w">${cap(s,i)}<div class="saber">${pasosDe(t).map((x,k)=>`<div class="md">${escena(h.dibujos[k])}${x}</div>`).join('')}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`;
+  return `<section><div class="w"><div class="md">${cap(s,i)}${md(t)}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`}).join('');
+ return `<section class="papel1"><div class="w">${c.papel?`<div><h2>${esc(yoSoy())}, este es tu papel</h2><p class="dilema">${esc(tuyo(c.papel))}</p></div>`:'<div></div>'}<button data-act="plano">${S.plano?'Leer con animaciones':'Leer solo el texto'}</button></div></section>
+ <nav class="riel" aria-label="Partes de la lectura">${sec.map(([s],i)=>s?`<button data-act="ir" data-i="${i}"><i></i><span>${esc(s)}</span></button>`:'').join('')}</nav><div id="texto">${cuerpo}</div>
+ ${resto.length&&ds?`<section><div class="w papeles"><h2>Más documentos</h2>${papeles(resto)}</div></section>`:''}
  ${ev?'':`<section class="band"><div class="w"><h2>¿Terminaste de leer?</h2><label class="check"><input type="checkbox" id="leido" data-n="${esc(n)}"${leido?' checked':''}>Ya leí el caso completo</label><p id="lmsg" role="status">${esc(S.msgs.lmsg||'')}</p>
- <div class="row"><a class="btn primary" href="#caso-${esc(n)}-contestar">Contestar las preguntas</a><a class="btn" href="#caso-${esc(n)}-documentos">Ver los documentos</a></div></div></section>`}`;
+ <div class="row"><a class="btn primary" href="#caso-${esc(n)}-contestar">Contestar las preguntas</a><a class="btn" href="#caso-${esc(n)}-documentos">Ver los documentos por separado</a></div></div></section>`}`;
+}
+let ojo=null;
+function anima(){
+ ojo?.disconnect();const cu=view.querySelectorAll('.cuadro');if(!cu.length)return;
+ const c=caso((/^#caso-(\d+)/.exec(location.hash)||[])[1]),mov=innerWidth<=900;if(!c)return;
+ const activa=x=>{const q=x.closest('.cuadro');q.querySelectorAll('.paso').forEach(y=>y.classList.toggle('on',y===x));
+  if(!x._ya){x._ya=true;let k=0;const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT),ns=[];while(w.nextNode())ns.push(w.currentNode);
+   ns.forEach(nt=>{const f=document.createDocumentFragment();nt.data.split(/(\s+)/).forEach(s=>{if(!s.trim()){f.append(s);return}const e=document.createElement('span');e.className='pal';e.style.setProperty('--d',Math.min(k++*22,1500)+'ms');e.textContent=s;f.append(e)});nt.replaceWith(f)})}
+  actua(q.querySelector('.teatro'),c.historia[q.dataset.sec],+x.dataset.i,tuyo)};
+ cu.forEach(q=>activa(q.querySelector('.paso')));
+ ojo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)activa(e.target)}),{rootMargin:mov?'-62% 0px -34% 0px':'-50% 0px -46% 0px'});
+ view.querySelectorAll('.paso').forEach(x=>ojo.observe(x));
 }
 async function cargaDocs(n){
  if(!db||S.docs[n]!==undefined) return;
@@ -127,7 +156,7 @@ function verDoc(d,n,i){
  return `<h2 style="margin-bottom:6px">${esc(d.titulo)}</h2><p class="muted">${esc(d.desc)}</p>
  ${hs.length>1?`<div class="nums" style="margin-bottom:20px">${hs.map((x,j)=>`<button data-act="hoja" data-k="${esc(n)}.${i}" data-i="${j}"${j===k?' class="on"':''}>${esc(x.nombre)}</button>`).join('')}</div>`:''}
  ${hs[k]?grafica(hs[k]):''}<div class="scroll"><table class="t hoja"><thead><tr>${arrO(f[0]).map(x=>`<th>${esc(val(x))}</th>`).join('')}</tr></thead><tbody>${f.slice(1).map(r=>`<tr${/^total/i.test(String(val(r[0])))?' class="yo"':''}>${arrO(r).map(x=>`<td${typeof val(x)==='number'?' class="n"':''}>${esc(numCelda(val(x)))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
- <div class="row" style="margin-top:20px"><button class="primary" data-act="bajar" data-n="${esc(n)}" data-i="${i}">Descargar en Excel</button><button data-act="copiar" data-n="${esc(n)}" data-i="${i}">Copiar tabla</button></div><p id="cmsg" role="status"></p>`;
+ <div class="row" style="margin-top:20px"><button class="primary" data-act="bajar" data-n="${esc(n)}" data-i="${i}">Descargar en Excel</button><button data-act="copiar" data-n="${esc(n)}" data-i="${i}">Copiar tabla</button></div><p id="cmsg-${i}" role="status"></p>`;
 }
 const pedidos=n=>Object.entries(S.sol).flatMap(([u,d])=>arrO(d.c?.[n]).map(p=>({...p,u})));
 function vDocs(c){
@@ -149,7 +178,7 @@ function vContestar(c){
  if(gate) return `<section><div class="w"><p class="dilema">${gate}</p></div></section>`;
  const p=Math.min(S.paso[n]||0,Q+1),M=Q+2,ta=(k,l,ph,r=5,cl='')=>`<div class="papelito ${cl}"><label for="f-${k}">${l}</label><textarea id="f-${k}" data-f="${k}" data-n="${esc(n)}" rows="${r}" placeholder="${esc(ph)}"></textarea></div>`;
  let b;
- if(p<Q) b=`<h2 class="preg">${esc(q[p].t)}</h2><p class="pista">${esc(q[p].ayuda)}</p>
+ if(p<Q) b=`<h2 class="preg">${esc(tuyo(q[p].t))}</h2><p class="pista">${esc(tuyo(q[p].ayuda))}</p>
   <div class="cadena">${ta('q'+p+'r','Lo que pienso','Contesta directo, en pocas líneas.',4,'fuerte')}
   ${ta('q'+p+'f','Lo que lo sostiene','Cifras, cálculos, cláusulas o hechos del caso.',6)}
   <div class="usar"><span>Usar un dato:</span>${arrO(c.cifras).map((x,i)=>`<button data-act="usa" data-n="${esc(n)}" data-k="q${p}f" data-i="${i}" title="${esc(x.l)}">${esc(x.v)}</button>`).join('')}<b data-cuenta="q${p}f" role="status"></b></div></div>`;
@@ -276,7 +305,7 @@ function tras(nuevo){
  const a=document.activeElement;
  view.querySelectorAll('[data-f]').forEach(t=>{const v=S.drafts[t.dataset.n]?.[t.dataset.f]||'';if(t.type==='radio')t.checked=t.value===v;else if(t!==a&&t.value!==v)t.value=v});
  if(nuevo){
-  hilos(view);
+  hilos(view);anima();
   view.querySelectorAll('[data-aux]').forEach(t=>{const v=S.aux[t.dataset.aux];if(t.type==='checkbox')t.checked=v??!!t.dataset.si;else t.value=v||''});
   const s=$('#consulta');if(s){s.value=S.cons;if(s.selectedIndex<0){s.value='caso'}pintaCons()}
   ro.disconnect();const svg=document.getElementById('prog');if(svg){ro.observe(svg);drawCharts()}
@@ -367,12 +396,12 @@ function libro(d){
 }
 async function bajar(n,i){
  const d=S.docs[n]?.[i];if(!d)return;
- try{await libX();const u=URL.createObjectURL(new Blob([libro(d)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=u;a.download=`Caso ${n} - ${d.titulo.replace(/[\\\/:*?"<>|]/g,'')}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);msg('cmsg','Archivo descargado.')}
- catch(e){msg('cmsg','No se pudo descargar. Usa "Copiar tabla para Excel".')}
+ try{await libX();const u=URL.createObjectURL(new Blob([libro(d)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})),a=document.createElement('a');a.href=u;a.download=`Caso ${n} - ${d.titulo.replace(/[\\\/:*?"<>|]/g,'')}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000);msg('cmsg-'+i,'Archivo descargado.')}
+ catch(e){msg('cmsg-'+i,'No se pudo descargar. Usa "Copiar tabla".')}
 }
 async function copiar(n,i){
  const d=S.docs[n]?.[i],f=arrO(d?.hojas?.[S.hoja[n+'.'+i]||0]?.filas).map(r=>r.map(x=>x&&typeof x==='object'?'='+x.f:x));
- try{await navigator.clipboard.writeText(tsv(f));msg('cmsg','Tabla copiada. Pégala en la celda A1 de Excel.')}catch{msg('cmsg','No se pudo copiar. Selecciona la tabla y cópiala a mano.')}
+ try{await navigator.clipboard.writeText(tsv(f));msg('cmsg-'+i,'Tabla copiada. Pégala en la celda A1 de Excel.')}catch{msg('cmsg-'+i,'No se pudo copiar. Selecciona la tabla y cópiala a mano.')}
 }
 async function adjunta(inp){
  const n=inp.dataset.n,a=inp.files[0];if(!a)return;
@@ -419,13 +448,14 @@ view.addEventListener('click',async e=>{
  else if(a==='sola'){S.sola=!S.sola;render(true)}
  else if(a==='usa'){const x=caso(n).cifras[+i],t=$('#f-'+b.dataset.k),v=t.value;t.value=v+(v&&!v.endsWith('\n')?'\n':'')+x.v+' ('+x.l+'): ';t.dispatchEvent(new Event('input',{bubbles:true}));t.focus();t.setSelectionRange(t.value.length,t.value.length)}
  else if(a==='doc'){S.doc[n]=+i;render(true)}
- else if(a==='hoja'){S.hoja[b.dataset.k]=+i;if($('#cons'))pintaCons();else render(true)}
+ else if(a==='hoja'){S.hoja[b.dataset.k]=+i;const ad=b.closest('.adjunto');if(ad)ad.innerHTML=verDoc(S.docs[ad.dataset.n][ad.dataset.doc],ad.dataset.n,+ad.dataset.doc);else if($('#cons'))pintaCons();else render(true)}
+ else if(a==='plano'){S.plano=!S.plano;render(true)}
  else if(a==='bajar')bajar(n,+i);
  else if(a==='copiar')copiar(n,+i);
  else if(a==='quitax'){delete S.drafts[n].excel;S.msgs.xmsg='';cambia(n);render(true)}
  else if(a==='pedir')pedir(n);
  else if(a==='aclara')aclara(n,i);
- else if(a==='ir')document.querySelectorAll('#texto h2')[+i]?.scrollIntoView();
+ else if(a==='ir')document.getElementById('cap-'+i)?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  else if(a==='invita'){try{await navigator.clipboard.writeText(invitacion(S.casos.filter(x=>!evaluado(x)).at(-1)));msg('imsg','Copiado.')}catch{msg('imsg','Selecciona el mensaje y cópialo a mano.')}}
  else if(a==='notas')verNotas(n);
  else if(a==='verperfil')S.quien=b.dataset.u;
@@ -439,7 +469,7 @@ $('#salir').onclick=async()=>{clearTimeout(tG);if(Object.values(S.dirty).some(Bo
 addEventListener('hashchange',()=>{S.msgs={};render(true);scrollTo(0,0);if(Object.values(S.dirty).some(Boolean))agenda(0)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&Object.values(S.dirty).some(Boolean))agenda(0)});
 addEventListener('beforeunload',e=>{if(Object.values(S.dirty).some(Boolean)||S.saving)e.preventDefault()});
-addEventListener('scroll',()=>{const bs=view.querySelectorAll('.indice button');if(!bs.length)return;let k=-1;view.querySelectorAll('#texto h2').forEach((h,i)=>{if(h.getBoundingClientRect().top<140)k=i});bs.forEach((b,i)=>b.classList.toggle('on',i===k))},{passive:true});
+addEventListener('scroll',()=>{const bs=view.querySelectorAll('.riel button');if(!bs.length)return;let k=-1;view.querySelectorAll('#texto .cap').forEach((h,i)=>{if(h.getBoundingClientRect().top<innerHeight*.45)k=i});bs.forEach((b,i)=>b.classList.toggle('on',i===k))},{passive:true});
 /* ---------- entrada ---------- */
 const ERR={'auth/invalid-credential':'El correo o la contraseña no coinciden.','auth/wrong-password':'El correo o la contraseña no coinciden.','auth/user-not-found':'El correo o la contraseña no coinciden.','auth/email-already-in-use':'Ese correo ya tiene cuenta. Elige "Entrar".','auth/weak-password':'Usa una contraseña de 8 caracteres o más.','auth/invalid-email':'Revisa el correo: le falta algo.','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.','auth/network-request-failed':'No hay conexión a internet.','permission-denied':'El código de invitación no es correcto. Pídeselo al organizador.'};
 const errA=e=>ERR[e?.code]||'No se pudo entrar ('+(e?.code||e?.message||'error')+').';

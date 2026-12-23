@@ -91,6 +91,7 @@ const E = {
   globo: () => o(120, 80, 50) + `<ellipse cx="120" cy="80" rx="22" ry="50"/>` + l('M70 80h100M78 54h84M78 106h84', 's') + g('orb', `<g transform="rotate(-18 120 80)">` + `<ellipse cx="120" cy="80" rx="82" ry="20" class="n r"/>` + o(202, 80, 6, 'R') + '</g>') + rep([[100, 50], [146, 72], [106, 104]], ([x, y], i) => g('la', o(x, y, 4, 'R'), i * .5)) + l('M96 137h48'),
 };
 
+export const pieza = k => E[k] ? E[k]() : '';
 export const hayEscena = k => !!E[k];
 // piso: dibuja el hilo rojo como suelo (con un nudo del lado izquierdo).
 export function escena(k, { piso = true, clase = '' } = {}) {
