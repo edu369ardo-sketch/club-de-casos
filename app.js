@@ -1,8 +1,8 @@
 import {listo,db,sesion,entrar,crear,recuperar,salir} from './datos.js';
-import {hilos,linea} from './hilo.js?v=4';
-import {escena} from './escenas.js?v=4';
-import {teatro,actua} from './historia.js?v=4';
-import {TEMAS,ronda,leeNum,acierta} from './practica.js?v=4';
+import {hilos,linea} from './hilo.js?v=5';
+import {escena} from './escenas.js?v=5';
+import {teatro,actua,encuadra} from './historia.js?v=5';
+import {TEMAS,ronda,leeNum,acierta} from './practica.js?v=5';
 const $=s=>document.querySelector(s),view=$('#view'),dlgEl=$('#dlg');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CRIT=[['diagnostico','Diagnóstico'],['numeros','Uso de números'],['decision','Decisión y viabilidad'],['riesgos','Riesgos y legal'],['personas','Personas y ejecución']];
@@ -110,16 +110,25 @@ function vCaso(n,sub){
 const partir=(c)=>{const a=String(c.contenido||'').split(/^## (.+)$/m),o=[];if(a[0].trim())o.push(['',a[0]]);for(let i=1;i<a.length;i+=2)o.push([a[i].trim(),a[i+1]]);return o};
 const pasosDe=t=>{const x=document.createElement('template');x.innerHTML=md(t);return[...x.content.children].flatMap(e=>/^[UO]L$/.test(e.tagName)?[...e.children].map(l=>`<div>${l.innerHTML}</div>`):[e.outerHTML])};
 const adjunto=(c,i)=>{const d=S.docs[c.num]?.[i];return d?`<article class="adjunto" id="doc-${i}" data-doc="${i}" data-n="${esc(c.num)}">${verDoc(d,c.num,i)}</article>`:''};
+const guion=(c,ss)=>ss.flatMap(s=>{const {pasos,...h}=c.historia[s];return pasos.map(p=>({...h,...p}))});
 function vLeer(c){
  const n=c.num,ev=evaluado(c),sec=partir(c),leido=S.miembros[S.uid]?.lectura?.[n],ds=S.docs[n],an=c.anexos||{},hi=c.historia||{};cargaDocs(n);
  const puestos=new Set(Object.values(an).flat()),resto=arrO(ds).map((_,i)=>i).filter(i=>!puestos.has(i)),papeles=a=>ds?arrO(a).map(i=>adjunto(c,i)).join(''):arrO(a).length?'<p class="muted">Cargando documentos…</p>':'';
  const cap=(s,i)=>s?`<h2 class="cap" id="cap-${i}">${esc(s)}</h2>`:'';
  const bloque=([s,t],i)=>{
   const h=hi[s],doc=papeles(an[s]);
-  if(h?.pasos&&!S.plano) return `<section class="cuadro" data-sec="${esc(s)}"><div class="escenario">${teatro(h,c.elenco||{},yoSoy())}</div><div class="relato md">${cap(s,i)}${pasosDe(t).map((x,k)=>`<div class="paso" data-i="${k}">${x}</div>`).join('')}</div></section>${doc?`<section><div class="w papeles">${doc}</div></section>`:''}`;
   if(h?.dibujos&&!S.plano) return `<section class="band"><div class="w">${cap(s,i)}<div class="saber">${pasosDe(t).map((x,k)=>`<div class="md">${escena(h.dibujos[k])}${x}</div>`).join('')}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`;
   return `<section><div class="w"><div class="md">${cap(s,i)}${md(t)}</div>${doc?`<div class="papeles">${doc}</div>`:''}</div></section>`};
- const cuerpo=sec.map((x,i)=>bloque(x,i)+(!ev&&c.sondeo?.seccion===x[0]?extra('sondeo',n):'')+(ev?'':arrO(c.sorpresas).map((y,k)=>y.seccion===x[0]?extra('sorpresa',n,k):'').join(''))).join('');
+ /* la historia va de corrido en un solo escenario; al terminar se abre el expediente */
+ const esH=s=>hi[s]?.pasos&&!S.plano,alto=s=>ev?'':(c.sondeo?.seccion===s?extra('sondeo',n):'')+arrO(c.sorpresas).map((y,k)=>y.seccion===s?extra('sorpresa',n,k):'').join('');
+ const fin=sec.findLastIndex(([s])=>esH(s)),sigue=sec.map(([s],i)=>[s,i]).filter(([s,i])=>s&&i>fin&&!esH(s));
+ let cuerpo='',grupo=[];
+ const cierra=ultimo=>{
+  if(!grupo.length)return;let k=0;const ss=grupo.map(x=>sec[x][0]);
+  cuerpo+=`<section class="cuadro" data-secs="${esc(JSON.stringify(ss))}"><div class="escenario">${teatro(guion(c,ss),c.elenco||{},yoSoy())}</div><div class="relato md">${grupo.map(x=>cap(sec[x][0],x)+pasosDe(sec[x][1]).map(h=>`<div class="paso" data-i="${k++}">${h}</div>`).join('')).join('')}</div></section>`;
+  if(ultimo)cuerpo+=`<section class="corte"><div class="w"><h2>Hasta aquí la historia</h2><p class="dilema">Ya conoces a las personas y lo que pide cada una. Ahora revisa el expediente antes de tomar una postura.</p><div class="row">${sigue.map(([s,i])=>`<button data-act="ir" data-i="${i}">${esc(s)}</button>`).join('')}</div></div></section>`;
+  cuerpo+=ss.map(s=>alto(s)+(arrO(an[s]).length?`<section><div class="w papeles">${papeles(an[s])}</div></section>`:'')).join('');grupo=[]};
+ sec.forEach((x,i)=>{if(esH(x[0])){grupo.push(i);if(i===fin)cierra(true)}else{cierra(false);cuerpo+=bloque(x,i)+alto(x[0])}});
  return `<section class="papel1"><div class="w">${c.papel?`<div><h2>${esc(yoSoy())}, este es tu papel</h2><p class="dilema">${esc(tuyo(c.papel))}</p></div>`:'<div></div>'}<button data-act="plano">${S.plano?'Leer con animaciones':'Leer solo el texto'}</button></div></section>
  <nav class="riel" aria-label="Partes de la lectura">${sec.map(([s],i)=>s?`<button data-act="ir" data-i="${i}"><i></i><span>${esc(s)}</span></button>`:'').join('')}</nav><div id="texto">${cuerpo}</div>
  ${resto.length&&ds?`<section><div class="w papeles"><h2>Más documentos</h2>${papeles(resto)}</div></section>`:''}
@@ -194,14 +203,15 @@ async function gimFin(){
 }
 const tino=(p,t)=>{const d=p-t;return Math.abs(d)<=5?'Te conoces bien.':d>0?'Te sobró confianza.':'Lo hiciste mejor de lo que creías.'};
 let ojo=null;
+const tam=new ResizeObserver(es=>es.forEach(e=>encuadra(e.target)));
 function anima(){
  ojo?.disconnect();const cu=view.querySelectorAll('.cuadro');if(!cu.length)return;
  const c=caso((/^#caso-(\d+)/.exec(location.hash)||[])[1]),mov=innerWidth<=900;if(!c)return;
  const activa=x=>{const q=x.closest('.cuadro');q.querySelectorAll('.paso').forEach(y=>y.classList.toggle('on',y===x));
   if(!x._ya){x._ya=true;let k=0;const w=document.createTreeWalker(x,NodeFilter.SHOW_TEXT),ns=[];while(w.nextNode())ns.push(w.currentNode);
-   ns.forEach(nt=>{const f=document.createDocumentFragment();nt.data.split(/(\s+)/).forEach(s=>{if(!s.trim()){f.append(s);return}const e=document.createElement('span');e.className='pal';e.style.setProperty('--d',Math.min(k++*22,1500)+'ms');e.textContent=s;f.append(e)});nt.replaceWith(f)})}
-  actua(q.querySelector('.teatro'),c.historia[q.dataset.sec],+x.dataset.i,tuyo)};
- cu.forEach(q=>activa(q.querySelector('.paso')));
+   ns.forEach(nt=>{const f=document.createDocumentFragment();nt.data.split(/(\s+)/).forEach(s=>{if(!s.trim()){f.append(s);return}const e=document.createElement('span');e.className='pal';e.style.setProperty('--d',Math.min(k++*14,900)+'ms');e.textContent=s;f.append(e)});nt.replaceWith(f)})}
+  actua(q.querySelector('.teatro'),q._g??=guion(c,JSON.parse(q.dataset.secs)),+x.dataset.i,c.elenco||{},tuyo)};
+ tam.disconnect();cu.forEach(q=>{activa(q.querySelector('.paso'));const t=q.querySelector('.teatro');tam.observe(t);q.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){t.style.setProperty('--mx',(.5-e.clientX/innerWidth)*34+'px');t.style.setProperty('--my',(.5-e.clientY/innerHeight)*14+'px')}})});
  ojo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)activa(e.target)}),{rootMargin:mov?'-62% 0px -34% 0px':'-50% 0px -46% 0px'});
  view.querySelectorAll('.paso').forEach(x=>ojo.observe(x));
 }
